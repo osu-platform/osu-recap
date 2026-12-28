@@ -1,0 +1,92 @@
+.rhythm, .rhythm-sky, .rhythm-sky > div {position:absolute;inset:0}
+.rhythm-sky {
+  inset:calc(0px - var(--sky,0px)) 0 calc(0px - var(--ground,0px));
+  overflow:hidden;
+  background:linear-gradient(#061334,#193d73 55%,#7ba7cc);
+}
+.rhythm-sky svg {
+  position:absolute;
+  bottom:0;
+  left:50%;
+  transform:translateX(-50%);
+  width:100cqw;
+  height:100%;
+  mask-image:linear-gradient(transparent 51%,black 78%);
+}
+.rhythm-sky .rhythm-snow {
+  top:-110%;
+  background-image:radial-gradient(circle at 22px 33px,#fff 1px,transparent 2px),
+    radial-gradient(circle at 80px 26px,#fff9 1px,transparent 1.5px),
+    radial-gradient(circle at 105px 119px,#fff9 1.5px,transparent 2px);
+  background-size:113px 120px,83px 80px,159px 240px;
+}
+.rhythm-copy {
+  position:absolute;
+  inset:max(8%, 54px) 0 auto;
+  display:grid;
+  justify-items:center;
+  text-shadow:0 2px 6px #041332;
+}
+.rhythm-copy h2 {
+  margin:0;
+  font:italic bold min(11cqw,6cqh)/1.1 Georgia,serif;
+  letter-spacing:-.04em;
+}
+.rhythm-key {
+  margin:1cqh 0 .4cqh;
+  text-align:center;
+  font:500 min(4.1cqw,2.45cqh)/1.4 system-ui;
+}
+.rhythm-key div {
+  display:flex;
+  justify-content:center;
+  gap:4cqw;
+  font-weight:700;
+}
+.rhythm-key span::before {
+  content:"";
+  display:inline-block;
+  width:.58em;
+  height:.58em;
+  margin-right:.35em;
+  border-radius:50%;
+  background:currentColor;
+  vertical-align:.05em;
+}
+.rhythm-clock {
+  width:min(99cqw,55cqh);
+  aspect-ratio:1;
+  container-type:inline-size;
+  display:grid;
+  place-items:center;
+}
+.rhythm-clock canvas {position:absolute;width:100%;height:100%}
+.rhythm-times {
+  position:relative;
+  text-align:center;
+  font:bold 3.65cqw/1.2 system-ui;
+  letter-spacing:-.025em;
+}
+.rhythm-times div + div {margin-top:1.6cqw}
+.rhythm-times strong {
+  display:block;
+  font:bold 10.4cqw/1.04 Georgia,serif;
+  letter-spacing:-.04em;
+}
+.rhythm-fact {
+  margin-top:.7cqh;
+  padding:.85cqh 5cqw;
+  background:#061735eb;
+  border-radius:1.6cqh;
+  text-align:center;
+  font:500 min(4.1cqw,2.5cqh)/1.3 system-ui;
+}
+.rhythm-fact strong {
+  display:block;
+  font:bold min(6.6cqw,3.6cqh)/1.15 Georgia,serif;
+}
+@container (height < 600px) {
+  .rhythm-clock {width:min(99cqw,calc(70cqh - 94px))}
+  .rhythm-key {margin:.4cqh 0 0}
+  .rhythm-fact {padding:.6cqh 4cqw}
+}

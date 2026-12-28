@@ -6,6 +6,8 @@ export interface Story {
   title: string;
   durationMs: number;
   scene: (elapsedMs: number) => ReactNode;
+  /** Expose scene controls to assistive technology and remount on replay. */
+  interactive?: boolean;
   /** Optional motion on the last frame. Return a cleanup that freezes it. */
   startAmbient?: () => (() => void) | undefined;
   action?: { primary?: boolean; label: string; title: string; content: ReactNode };
@@ -40,6 +42,7 @@ export function StoryPlayer({
   className = '',
 }: StoryPlayerProps) {
   const [index, setIndex] = useState(0);
+  const [replay, setReplay] = useState(0);
   const current = Math.min(index, stories.length - 1);
   const story = stories[current];
   const [manual, setManual] = useState(false);
@@ -74,6 +77,7 @@ export function StoryPlayer({
   };
   const move = (target: number) => {
     if (target >= stories.length) return finish();
+    if (story?.interactive && Math.max(0, target) === current) setReplay((n) => n + 1);
     setManual(false);
     setEnded(false);
     setPanel(false);
@@ -144,7 +148,11 @@ export function StoryPlayer({
       }}
     >
       <div className="ogu-page" onContextMenu={(e) => e.preventDefault()}>
-        <div className="ogu-art" aria-hidden="true" key={story.id}>
+        <div
+          className="ogu-art"
+          aria-hidden={story.interactive ? undefined : true}
+          key={story.interactive ? story.id + ':' + replay : story.id}
+        >
           {story.scene(reduce ? duration : elapsed)}
         </div>
         <div className="ogu-bars" aria-hidden="true">

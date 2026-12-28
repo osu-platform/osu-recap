@@ -33,7 +33,7 @@ export function Longest({ day, frame, elapsed, entrances, still }) {
         <img src={still} alt="" style={{filter:"brightness("+(1-frame.light.night*.42)+")"}} />
       </div>}
       <div className="record-copy">
-        <em>{day.title}</em>
+        <em>{day.title} в ОГУ</em>
         <div className="record-date">{day.date}</div>
         <div className="record-number">
           <strong style={{opacity:1-result,transform:`translateY(${-result*12}px)`}}>
@@ -44,16 +44,16 @@ export function Longest({ day, frame, elapsed, entrances, still }) {
         <div className="record-track">
           {day.spans.map(([a,b],index) =>
             <i key={a} style={{left:scale(a)+"%", width:(scale(b)-scale(a))+"%",
-              paddingRight:index < day.spans.length-1 ? "min(3px, 50%)" : 0}}>
+              "--gap":index < day.spans.length-1 ? (scale(day.spans[index+1][0])-scale(b))+"cqw" : "100cqw"}}>
               <b style={{transform:"scaleX("+Math.max(0,Math.min(1,(frame.now-a)/(b-a)))+")"}}/>
             </i>)}
         </div>
-        <div className="record-bounds"><span>{day.start}</span><span>{day.end}</span></div>
+        <div className="record-bounds"><span>{day.start}</span><span>{frame.progress === 1 && day.end}</span></div>
         {day.fact && <div className="record-fact" style={{opacity:smooth((elapsed-(transition ? 11500 : 8600))/580)}}>{day.fact}</div>}
       </div>
       <div className="record-air" aria-hidden="true">
         {[0,1,2].map(i => <svg key={i} viewBox="0 0 42 17"
-          style={{left:(68+i*8-frame.progress*31)+"%",top:([37,35,38][i])+"%"}}>
+          style={{left:(69+i*8-frame.progress*20)+"%",top:([40,0,60][i])+"%"}}>
           <path fill="#fff3cd" d="M0 1Q14 2 21 9Q29 0 42 2Q29 5 21 16Q12 6 0 1"/>
         </svg>)}
       </div>
@@ -64,7 +64,7 @@ export function Longest({ day, frame, elapsed, entrances, still }) {
 export function drift(stage) {
   const air = stage.host.parentElement?.parentElement?.querySelector(".record-air");
   if (!air) return;
-  const motion = air.animate([{transform:"translateX(0)"},{transform:"translateX(-70%)"}],
-    {duration:18000,iterations:Infinity,direction:"alternate",easing:"ease-in-out"});
+  const motion = air.animate([{transform:"translateX(0)"},{transform:"translateX(-12%)"}],
+    {duration:9000,iterations:Infinity,direction:"alternate",easing:"ease-in-out"});
   return () => motion.cancel();
 }

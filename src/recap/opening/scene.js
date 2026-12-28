@@ -227,7 +227,7 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
 
   function camera(t) {
     const q = ease((t - 3.45) / 2.52),
-      drift = 1 - (1 - clamp(t / 6)) ** 2;
+      drift = 1 - (1 - clamp(t / 6)) ** 2.65;
     let yaw = 0.19 + 0.13 * drift + 0.09 * q,
       pitch = 0.396 - 0.045 * drift - 0.575 * q;
     const distance = mix(790 - 55 * drift, 392, q);

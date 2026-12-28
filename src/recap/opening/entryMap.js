@@ -28,11 +28,23 @@ export function mapFrame(data, ms, gate, duration) {
   const labels = gate ? 1-smooth(ms/850) : smooth((ms-3500)/220);
   const reveal = new Map(visible.map((row,i) =>
     [row.id, gate ? 1 : smooth((ms-last+i*step)/220)]));
+  // Derive every counter from player time so pause, replay and seeking agree.
+  const counts = new Map();
+  let sum = 0;
+  visible.forEach((row,i) => {
+    const t = gate ? 1 : smooth((ms-last+i*step-85)/680);
+    const count = Math.round(row.count*t);
+    counts.set(row.id,count);
+    sum += count;
+  });
+  // Unassigned entries contribute to the total without a fictitious map pin.
+  const unassigned = data.rows.find(row => !row.id)?.count ?? 0;
+  sum += Math.round(unassigned*(gate ? 1 : smooth((ms-3585)/(last-3500+680))));
   const close = gate ? smooth((ms-220)/2680) : 0;
   return {
     month:11, previous:11, blend:1, fade:1, flight:1, end:ms >= duration,
     open, close, data, target: gate && roofs[data.gate.id],
-    labels, reveal, result: gate ? 1 : smooth((ms-last-430)/480),
+    labels, reveal, counts, sum, result: gate ? 1 : smooth((ms-3370)/210),
   };
 }
 

@@ -1,0 +1,62 @@
+.study-winter, .study {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.opening-slot:has(+ .study) .opening :is(h1, svg, aside) {
+  display: none !important;
+}
+.study {
+  background: linear-gradient(#07173442, #091f47b8 36%, #091f47ac 57%, transparent 82%);
+  text-align: center;
+  font: bold min(5.5cqw, 3cqh)/1.15 Georgia, serif;
+  text-shadow: 0 2px 6px #041939aa;
+}
+.study-body {
+  position: relative;
+  width: min(83cqw, 45cqh);
+  margin: max(56px, 12cqh) auto 0;
+}
+.study-title {
+  position: absolute;
+  width: 100%;
+  top: 5cqh;
+  font: italic bold min(9cqw, 4.8cqh)/1 Georgia, serif;
+}
+.study strong {
+  display: block;
+  white-space: nowrap;
+  font: bold min(18cqw, 9.6cqh)/1 Georgia, serif;
+  letter-spacing: -.045em;
+  color: #ffcd64;
+  margin-bottom: .5cqh;
+}
+.study-period {
+  color: #ffcd64;
+  font-size: min(7cqw, 3.75cqh);
+  white-space: nowrap;
+  margin-bottom: 1.2cqh;
+}
+.study-grid {
+  position: relative;
+  margin-top: 3.5cqh;
+  font: 650 min(5cqw, 2.7cqh)/1.1 system-ui, sans-serif;
+}
+.study-grid canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.study-grid div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  aspect-ratio: 320 / 72;
+}
+.study-grid b {
+  font: bold min(7cqw, 3.8cqh)/1 Georgia, serif;
+}

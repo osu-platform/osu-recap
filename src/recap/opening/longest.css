@@ -1,4 +1,6 @@
-.record-day, .record-air {
+.record-day {
+  display:flex;
+  flex-direction:column;
   position:absolute;
   inset:0;
   pointer-events:none;
@@ -14,13 +16,14 @@
 }
 .opening-slot:has(~ .record-day) .opening[data-static] h1 {display:none}
 .record-copy {
-  position:absolute;
-  inset:max(calc(3.3cqh + 46px),9cqh) 4% auto;
+  position:relative;
+  margin:max(calc(3.3cqh + 46px),9cqh) 4% 0;
   font:600 min(4.4cqw,2.25cqh)/1.25 system-ui;
   font-variant-numeric:tabular-nums;
 }
 .record-copy em {
-  font:italic bold min(6.6cqw,3.55cqh)/1.12 Georgia,serif;
+  text-wrap:balance;
+  font:italic bold min(6cqw,3.35cqh)/1.12 Georgia,serif;
 }
 .record-date {margin-top:.65cqh}
 .record-number {
@@ -37,6 +40,7 @@
   width:84%;
 }
 .record-track {
+  container-type:inline-size;
   height:5px;
   overflow:hidden;
   border-radius:4px;
@@ -46,8 +50,10 @@
   display:block;
   height:100%;
 }
-.record-track i {position:absolute}
+.record-track i {position:absolute;min-width:1px}
 .record-track b {
+  /* Keep the real interval width unless the break is too small to see. */
+  width:clamp(60%, calc(100% + var(--gap) - 3px), 100%);
   background:#ffca62;
   transform-origin:left;
 }
@@ -62,11 +68,11 @@
   margin:.8cqh auto 0;
   text-wrap:balance;
 }
-.record-air {overflow:hidden}
+.record-air {position:relative;margin-top:2cqh;height:5cqh}
 .record-air svg {position:absolute;width:4%;opacity:.82}
 .record-air svg:nth-child(2) {width:3%}
 @container (max-height:590px) {
   .record-number {margin:.3cqh 0 .65cqh}
-  .record-copy {top:calc(3.3cqh + 42px)}
-  .record-air {display:none}
+  .record-copy {margin-top:calc(3.3cqh + 42px)}
+  .record-air {margin-top:1cqh;height:3.5cqh}
 }

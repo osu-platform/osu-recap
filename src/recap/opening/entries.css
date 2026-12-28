@@ -82,6 +82,8 @@
   .entry-head {display:flex;align-items:center;justify-content:center;gap:.45em}
   .entry-head strong {font-size:1.35em}
 }
+.entry-other b {display:inline-block;text-align:center;font:inherit}
+.entry-other, .entry-map .entry-head strong {font-variant-numeric:tabular-nums}
 .entry-other [data-lead=true] {color:#ffca62}
 .opening-slot:has(+ .season-stills) .opening[data-static] h1 {display:none}
 .entry-other[data-single=true] {

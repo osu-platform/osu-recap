@@ -100,9 +100,10 @@
   display:block;
   opacity: var(--counter);
   transform:scale(calc(1 + .085 * var(--pulse)));
-  font-variant-numeric:tabular-nums;
   color: #ffca62;
-  font: bold min(12cqw, 6.2cqh)/1.35 Georgia, serif;
+  font: bold min(11.4cqw, 6.2cqh)/1.35 Georgia, serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
   letter-spacing: -.035em;
 }
 .season-result span, .season-result small {
@@ -110,6 +111,11 @@
   font: 600 min(5.2cqw, 2.7cqh)/1.45 system-ui;
 }
 .season-result small { color:#bfe2ff; opacity:var(--extra); }
+.season-result .season-autumn {
+  margin-top: .35em;
+  font-size: min(4.5cqw, 2.45cqh);
+  color: #fff6dd;
+}
 .season-stills {position:absolute;inset:0;isolation:isolate}
 .season-stills img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .opening-slot:has([data-static]) .opening h1 {display:none}

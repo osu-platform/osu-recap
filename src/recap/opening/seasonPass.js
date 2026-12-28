@@ -1,5 +1,6 @@
 import { calculate, days, windowOf } from "../core/index.ts";
 import { of } from "../core/snapshot.ts";
+import { contains } from "../core/time.ts";
 import { monthNames } from "./months.js";
 
 const plural = new Intl.PluralRules("ru");
@@ -46,7 +47,7 @@ export function calendar(snapshot, firstVisit) {
     (!firstVisit || firstVisit >= start) && (!first || first >= start);
   const dates = days(started ? { ...range, from: start } : range);
   const sequence = [...new Set(dates.map(d => Number(d.slice(5,7)) - 1))];
-  return { title: started ? "С начала учёбы" : "В ОГУ за год", sequence, dates };
+  return { title: started ? "С начала учёбы" : "В ОГУ за год", sequence, dates, started };
 }
 
 export function campusTimeline(snapshot) {
@@ -57,21 +58,64 @@ export function campusTimeline(snapshot) {
   return { metrics, visits };
 }
 
+function clock(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  return Math.floor(minutes / 60) + " ч " + String(minutes % 60).padStart(2, "0") + " мин";
+}
+
+function autumnShare({ period, scope, facts }, visits) {
+  if (period.mode === "term" || period.terms.length === 1) return "";
+  const year = period.bounds.from.slice(0, 4);
+  const terms = of(facts, "term").filter(t => t.evidence === "official" &&
+    t.days?.from?.startsWith(year + "-") && t.days.until > t.days.from &&
+    (!scope.program || t.program === scope.program));
+  // Classify recorded terms by their start, never manufacture a semester boundary.
+  const spring = terms.filter(t => Number(t.days.from.slice(5, 7)) <= 6);
+  const autumn = terms.filter(t => Number(t.days.from.slice(5, 7)) >= 8);
+  const official = spring.length === 1 && autumn.length === 1 &&
+    spring[0].program === autumn[0].program && spring[0].days.until <= autumn[0].days.from;
+  if (!official && (terms.length || period.mode !== "calendar")) return "";
+  let before = 0, after = 0;
+  for (const [day, duration] of visits) {
+    if (official) {
+      if (contains(spring[0].days, day)) before += duration;
+      if (contains(autumn[0].days, day)) after += duration;
+    } else if (day.startsWith(year + "-")) {
+      const month = Number(day.slice(5, 7));
+      if (month >= 2 && month <= 6) before += duration;
+      if (month >= 9) after += duration;
+    }
+  }
+  if (before < 60 || after < 60) return "";
+  return (official ? "Осенний семестр — " : "С сентября — ") + clock(after);
+}
+
 export function seasonPass(snapshot, { metrics, visits } = campusTimeline(snapshot)) {
   const result = totals(metrics);
   if (!result) return null;
-  const { title, sequence, dates } = calendar(snapshot, visits.keys().next().value);
-  // One segment per displayed month. Keep empty days so holidays pause the count.
-  const segments = new Map();
+  const { title, sequence, dates, started } = calendar(snapshot, visits.keys().next().value);
+  // Invert the cumulative visit time. Each day occupies its actual share
+  // of the flight. Empty dates have no label but still change the scenery.
+  const travel = 11200;
+  const total = metrics["campus.time"].value;
+  const months = sequence.map(month => ({ month, days: 0, start: Infinity, end: 0 }));
+  const curve = [];
   let seconds = 0;
   for (const day of dates) {
-    const key = day.slice(0, 7);
-    if (!segments.has(key)) segments.set(key, [seconds]);
+    const month = months[sequence.indexOf(Number(day.slice(5, 7)) - 1)];
+    month.days++;
+    const start = travel * seconds / total;
     seconds += visits.get(day) ?? 0;
-    segments.get(key).push(seconds);
+    const end = travel * seconds / total;
+    month.start = Math.min(month.start, start);
+    month.end = end;
+    // Broaden short and zero-length steps only for palette interpolation.
+    const width = Math.max(1400, end - start);
+    curve.push({ month, from: Math.max(0, (start + end - width) / 2), until: (start + end + width) / 2 });
   }
-  const travel = 11200;
-  return { ...result, title, sequence, curve: [...segments.values()], travel, durationMs: travel + 3600 };
+  return { ...result, title, sequence, curve, total, travel, durationMs: travel + 3600,
+    labels: months.filter(m => m.end > m.start),
+    autumn: started && sequence[0] >= 7 ? "" : autumnShare(snapshot, visits) };
 }
 
 const smooth = value => {
@@ -79,26 +123,25 @@ const smooth = value => {
   return x*x*(3-2*x);
 };
 
-// One clock shared by the camera, labels, light and snow. Index 11 is December.
+// The camera follows wall time, so even a long gap cannot accelerate it.
 export function passFrame(pass, ms) {
-  const { sequence, travel, durationMs, curve } = pass;
-  const progress = Math.min(1, Math.max(0, (ms-520) / (travel || 1)));
-  const cursor = progress * curve.length;
-  const index = Math.min(curve.length-1, Math.floor(cursor));
+  const { sequence, travel, durationMs, curve, labels } = pass;
+  const progress = Math.min(1, Math.max(0, ms / travel));
+  const label = labels.find(m => ms < m.end) ?? labels.at(-1);
+  let cursor = 0;
+  for (const { from, until, month } of curve) {
+    cursor += smooth((ms - from) / (until - from)) / month.days;
+  }
+  const index = Math.min(sequence.length-1, Math.floor(cursor));
   const month = sequence[index];
-  const local = cursor-index;
-  const values = curve[index];
-  const point = local * (values.length-1);
-  const day = Math.min(values.length-2, Math.floor(point));
-  const elapsed = values[day] + (values[day+1]-values[day]) * (point-day);
   const reveal = smooth((ms-travel-600)/560);
   return {
-    counter: progress === 1 ? pass.duration : Math.floor(elapsed / 3600) + " ч",
+    counter: progress === 1 ? pass.duration : clock(progress * pass.total),
     pulse: Math.sin(reveal * Math.PI),
     month, previous: sequence[index-1] ?? 11,
-    blend: smooth(local / .86),
-    name: monthNames[month],
-    monthOpacity: smooth((ms-490)/360) * (1-smooth((ms-travel-250)/340)),
+    blend: smooth((cursor-index) / .86),
+    name: monthNames[label.month],
+    monthOpacity: smooth((ms-label.start)/150) * smooth((label.end-ms)/150),
     fade: smooth(ms/490),
     flight: Math.min(1, Math.max(0, ms / (travel + 1600))),
     reveal,

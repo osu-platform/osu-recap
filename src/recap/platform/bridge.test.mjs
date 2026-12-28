@@ -36,25 +36,31 @@ test('the campus result only uses available time and finishes at the last frame'
   assert.equal(passFrame(pass, pass.durationMs).end, true);
 });
 
-test('counter follows actual daily visits, pauses for summer and ends with the exact total', () => {
+test('campus time advances uniformly while dates skip the empty summer', () => {
   const snap = sample();
   const pass = seasonPass(snap);
-  const at = (month) => passFrame(pass, 520 + month * pass.travel / 12);
-  assert.equal(at(0).counter, '0 ч');
-  assert.equal(at(6).counter, '586 ч');
-  assert.equal(at(7.9).counter, at(6).counter);
-  assert.equal(at(8.5).counter, '590 ч');
-  assert.equal(at(12).counter, '600 ч');
-  assert.equal(at(12).counter, pass.duration);
+  const at = hours => passFrame(pass, hours * pass.travel / 600);
+  assert.equal(at(0).counter, '0 ч 00 мин');
+  assert.equal(at(1.5).counter, '1 ч 30 мин');
+  assert.equal(at(300).counter, '300 ч 00 мин');
+  assert.equal(at(585).name, 'Июнь');
+  assert.equal(at(587).name, 'Сентябрь');
+  assert.equal(at(591).name, 'Октябрь');
+  assert.equal(at(600).counter, pass.duration);
+  assert.equal(pass.autumn, 'С сентября — 14 ч 00 мин');
+  const gap = 586 * pass.travel / 600;
+  const left = passFrame(pass, gap - 1), right = passFrame(pass, gap + 1);
+  assert.ok(right.flight > left.flight && right.flight - left.flight < 0.001);
+  assert.ok(Math.abs((right.month + right.blend) - (left.month + left.blend)) < 0.05);
   snap.facts.find(f => f.kind === 'membership').from = '2026-09-01';
   const transfer = seasonPass(snap);
   assert.equal(transfer.sequence[0], 0);
-  assert.equal(transfer.curve.at(-1).at(-1), 600 * 3600);
+  assert.equal(transfer.total, 600 * 3600);
   snap.facts.push({kind: 'order', issues: [], program: 'p', action: 'admit', effective: '2026-09-01'});
   const fall = seasonPass(snap);
   assert.deepEqual(fall.sequence, [8, 9, 10, 11]);
-  assert.equal(passFrame(fall, 520).counter, '0 ч');
-  assert.equal(passFrame(fall, 520 + fall.travel / 4).counter, '4 ч');
+  assert.equal(fall.autumn, '');
+  assert.equal(passFrame(fall, fall.travel / 4).counter, '3 ч 30 мин');
   assert.equal(passFrame(fall, fall.durationMs).counter, '14 ч');
 });
 
@@ -70,13 +76,31 @@ test('missing or uncertain enrollment never freezes the year in December', () =>
     }
     const pass = seasonPass(snapshot);
     assert.deepEqual(pass.sequence, Array.from({length:12}, (_, i) => i));
-    for (const month of [0, 3, 6, 9, 11]) {
-      const frame = passFrame(pass, 520 + (month + 0.9) * pass.travel / 12);
-      assert.equal(frame.month, month);
-      assert.equal(frame.blend, 1);
-    }
-    assert.equal(pass.curve.at(-1).at(-1), 600 * 3600);
+    assert.equal(passFrame(pass, 0).name, 'Январь');
+    const final = passFrame(pass, pass.durationMs);
+    assert.equal(final.month, 11);
+    assert.equal(final.blend, 1);
+    assert.equal(pass.total, 600 * 3600);
   }
+});
+
+test('autumn total observes official ranges, program and both semesters', () => {
+  const snap = sample();
+  const term = (from, until, number) => ({
+    kind: 'term', days: {from, until}, program: 'p', term: String(number), number,
+    evidence: 'official', issues: [],
+  });
+  snap.facts.push(term('2026-02-02', '2026-06-30', 2));
+  assert.equal(seasonPass(snap).autumn, '');
+  snap.facts.push(term('2026-09-02', '2027-01-10', 3));
+  assert.equal(seasonPass(snap).autumn, 'Осенний семестр — 10 ч 00 мин');
+  snap.facts.at(-1).program = 'another';
+  assert.equal(seasonPass(snap).autumn, '');
+  snap.facts.splice(-2);
+  snap.period = {...snap.period, terms:['3']};
+  assert.equal(seasonPass(snap).autumn, '');
+  snap.period = {...snap.period, terms:[], mode:'term'};
+  assert.equal(seasonPass(snap).autumn, '');
 });
 
 test('only mobile Telegram automatically expands and requests native fullscreen', async () => {
