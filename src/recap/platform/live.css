@@ -36,6 +36,9 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
   pointer-events:none;
 }
 .campus-window {
+  /* The campus continues behind the host controls. The title stays in the safe area. */
+  top:calc(0px - var(--recap-top,env(safe-area-inset-top,0px)));
+  height:auto;
   z-index:-1;
   overflow:hidden;
   background:#102856 url('../opening/winter.webp') center 27%/cover;
@@ -191,9 +194,15 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
 @media(max-width:849px) {
   .recap-live[data-state=ready] .campus-hero { height:clamp(265px,58svh,670px) }
   .recap-live[data-state=login] .campus-hero {
-    height:clamp(215px,calc(100svh - 380px - var(--recap-top,env(safe-area-inset-top)) - var(--recap-bottom,env(safe-area-inset-bottom))),60svh);
+    height:clamp(215px,calc(100svh - 380px - var(--recap-top,env(safe-area-inset-top)) / 2 - var(--recap-bottom,env(safe-area-inset-bottom))),60svh);
   }
   .recap-live[data-state=welcome] .campus-hero { height:clamp(250px,57svh,650px) }
+}
+@media (max-width: 500px) and (max-height: 640px) {
+  .recap-live[data-state=login] .campus-hero { height:clamp(182px,calc(100svh - 380px - var(--recap-top,env(safe-area-inset-top))),48svh) }
+  .campus-hero h1 { font-size:clamp(17px,5.5vw,22px);padding-top:10px }
+  .campus-hero strong { display:inline;font-size:1.28em }
+  .campus-hero strong::before,.campus-hero strong::after { display:none }
 }
 .campus-loading, .recap-live #read {animation:campusReveal .5s ease both}
 .campus-lights {display:flex;gap:8px;justify-content:center;margin:24px auto}
