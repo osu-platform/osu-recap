@@ -1,0 +1,36 @@
+.opening-slot:has(+ .teachers) .opening :is(h1, svg, aside) {display:none !important}
+.teachers {
+  position:absolute;
+  inset:calc(0px - var(--sky)) 0 0;
+  padding-top:var(--sky);
+  pointer-events:none;
+  text-align:center;
+  color:#fff6dd;
+  background:linear-gradient(#081d48e8, #0d2858cc 34%, transparent 68%);
+}
+.teacher-copy {
+  margin:max(58px,10cqh) auto 0;
+  width:94%;
+  display:grid;
+  font:600 min(4.4cqw,2.4cqh)/1.2 system-ui,sans-serif;
+}
+.teacher-copy > div {grid-area:1/1}
+.teacher-copy em {display:block;font:italic bold min(6.6cqw,3.55cqh)/1.12 Georgia,serif}
+.teacher-intro strong {
+  display:block;
+  color:#ffca62;
+  font:bold min(21cqw,12cqh)/1.12 Georgia,serif;
+}
+.teacher-people > div:first-child {color:#abd9ff}
+.teacher-people em {margin:1.55cqh 0 2cqh}
+.teacher-people strong {
+  display:block;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+  font:bold min(5.1cqw,2.75cqh)/1.15 Georgia,serif;
+}
+.teacher-lead strong {color:#ffca62;font-size:min(9cqw,5.1cqh)}
+.teacher-people span {display:block;margin-top:.5cqh}
+.teacher-peers {display:flex;justify-content:center;gap:3%;margin-top:2.55cqh}
+.teacher-peers > div {width:48%}
+.teacher-peers span {font-size:.92em;color:#abd9ff}

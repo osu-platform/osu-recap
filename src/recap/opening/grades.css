@@ -1,0 +1,53 @@
+.opening-slot:has(+ .grades) .opening :is(h1, svg, aside) { display: none !important }
+.grades {
+  position: absolute;
+  inset: calc(0px - var(--sky)) 0 0;
+  padding-top: calc(var(--sky) + max(54px, 9.5cqh));
+  pointer-events: none;
+  background: linear-gradient(transparent 83%, #08183ac9),
+    radial-gradient(ellipse at 50% 24%, #6350a65e, transparent 39%),
+    linear-gradient(#101943fa, #192557e8 34%, #182454a8 49%, transparent 65%);
+  text-align: center;
+  font: 600 min(4.5cqw, 2.4cqh)/1.2 system-ui, sans-serif;
+  color: #fff8e9;
+  text-shadow: 0 2px 6px #16184080;
+}
+.grades-heading { font: italic bold min(6.4cqw, 4cqh)/1.2 Georgia, serif }
+.grades-heading:has(br) { font-size: min(5.9cqw, 3.4cqh); line-height: 1.08 }
+.grades strong {
+  display: block;
+  margin: 1cqh 0 1.4cqh;
+  font: bold min(26cqw, 13cqh)/1 Georgia, serif;
+  letter-spacing: -.045em;
+  color: #ffe198;
+  text-shadow: 0 0 4cqh #ffc36b55;
+}
+.grades strong span {
+  display: inline-block;
+  width: .56em;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: normal;
+}
+.grades strong span:nth-child(2) { width: .26em }
+.grades-bars {
+  display: flex;
+  justify-content: center;
+  margin: 2.5cqh auto 0;
+  font-size: min(3.55cqw, 2cqh);
+}
+.grades-bars div { width: 22% }
+.grades-bars b { font-size: min(6.6cqw, 3.8cqh) }
+.grades-bars span {
+  display: block;
+  height: max(3px, .55cqh);
+  width: 85%;
+  margin: .6cqh auto .8cqh;
+  border-radius: 4px;
+}
+.grades-credits { margin-top: 2.3cqh }
+@media (max-height: 640px) {
+  .ogu-dialog article:has(.grades-details) { padding: 18px 18px 12px }
+  .ogu-dialog article:has(.grades-details) h2 { font-size: 21px; margin-bottom: 10px }
+  .ogu-dialog .grades-details dl > div { padding: 5px 0 }
+  .ogu-dialog .grades-details { line-height: 1.3 }
+}

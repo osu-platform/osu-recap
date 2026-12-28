@@ -298,12 +298,15 @@ export function createParser(resolve?: RefKey) {
             reject('badSpan', index);
             continue;
           }
-          const teacher = (s: string) =>
-            s
-              .split(/[;\n]/)
+          const teacher = (cell: Cell) => {
+            const copy = cell.clone();
+            copy.find('br').replaceWith(';');
+            return clean(copy.text())
+              .split(/[;,]/)
               .map(norm)
-              .filter((x) => x && x !== '—')
+              .filter((x) => x && !/^[-—–]+$/.test(x))
               .map((t) => key('teacher', t));
+          };
           if (lesson) {
             const d = date(vals[0]);
             if (!d) {
@@ -371,7 +374,7 @@ export function createParser(resolve?: RefKey) {
                 common: common ? 'yes' : subgroup ? 'no' : 'unknown',
                 room,
                 building: null,
-                teachers: teacher(vals[source === 'attendance' ? 7 : 6]),
+                teachers: teacher(cells[source === 'attendance' ? 7 : 6]),
                 gates,
                 segments,
                 reported,
@@ -428,7 +431,7 @@ export function createParser(resolve?: RefKey) {
                 modules,
                 final,
                 posted,
-                teachers: teacher(vals[9]),
+                teachers: teacher(cells[9]),
               },
               undefined,
               issues,

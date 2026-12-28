@@ -1,0 +1,84 @@
+.opening-slot:has(+ .ogu-record) .opening :is(h1, svg, aside) {
+  display: none !important;
+}
+.ogu-record {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(#09255568, #081f49d9 26%, #0c2952ad 51%, transparent 76%);
+  color: white;
+  text-shadow: 0 2px 6px #041939aa;
+  text-align: center;
+}
+.ogu-record-copy {
+  margin: max(11cqh, calc(48px + 3cqh)) auto 0;
+  width: 88%;
+  font: bold italic min(8.3cqw, 4.5cqh)/1.06 Georgia, serif;
+}
+.ogu-record :is(strong, b, small) {
+  display: block;
+  margin-top: 2cqh;
+}
+.ogu-record strong {
+  font: 800 min(16cqw, 9cqh)/1 system-ui, sans-serif;
+  letter-spacing: -.05em;
+  color: #ffdf97;
+}
+.ogu-record small, .ogu-record-race {
+  font: 650 min(5cqw, 2.8cqh)/1.2 system-ui, sans-serif;
+}
+.opening-slot:has(+ .ogu-shortest) .opening :is(h1, svg, aside) { display: none !important; }
+.ogu-shortest { position: absolute; inset: 0; pointer-events: none; }
+.ogu-shortest .record-track, .ogu-shortest .record-bounds { width: var(--short-width); }
+.ogu-shortest .record-copy > :not(.record-track), .ogu-shortest .record-track i { opacity: var(--short-fade); }
+.ogu-shortest .record-copy { text-shadow: 0 2px 6px #041939aa; }
+.ogu-record-race i {
+  display: block;
+  background: repeating-linear-gradient(90deg, transparent 0 3.8cqw, #26468155 3.8cqw 4cqw), #b8e4ff;
+  box-shadow: inset 0 4px #ffffff8a, 0 5px #4e82bf;
+  height: 2.6cqh;
+  min-width: 3px;
+  margin-top: 1.8cqh;
+}
+.ogu-record-race [data-first] i {
+  background-color: #ffdb82;
+  box-shadow: inset 0 4px #fff3bb, 0 5px #de8552;
+}
+.ogu-record-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 66% 25% at 100% 56%, #ffbc778c, transparent 100%),
+    radial-gradient(ellipse 58% 23% at 0% 57%, #ff967960, transparent 100%),
+    linear-gradient(transparent 25%, #ee899627 48%, transparent 72%);
+  z-index: -1;
+}
+.ogu-record-dawn .ogu-record-copy { isolation: isolate; }
+.ogu-record b {
+  color: #ffdf97;
+  font-size: min(7cqw, 4cqh);
+}
+.ogu-record-race {
+  display: flex;
+  justify-content: space-around;
+  height: 17cqh;
+  margin: 3cqh 0 7cqh;
+}
+.ogu-record-race > div {
+  position: relative;
+  width: 9%;
+  display: flex;
+  align-items: end;
+}
+.ogu-record-race i {
+  width: 100%;
+  margin: 0;
+  background-image: repeating-linear-gradient(0deg, #08295844 0 2px, transparent 2px 2cqh);
+}
+.ogu-record-race span {
+  position: absolute;
+  top: calc(100% + 1.3cqh);
+  width: 100%;
+}
+.ogu-record-race [data-first] { color: #ffdf97; }

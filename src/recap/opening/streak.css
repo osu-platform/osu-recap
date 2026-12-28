@@ -1,0 +1,34 @@
+.opening-slot:has(+ .streak-view) .opening :is(h1, svg, aside) { display:none !important }
+.streak-view {
+  position:absolute;
+  inset:calc(0px - var(--sky, 0px)) 0 calc(0px - var(--ground, 0px));
+  padding-top:var(--sky, 0px);
+  pointer-events:none;
+  text-align:center;
+  color:#fff6dd;
+  background:linear-gradient(#051333eb, #112858cb 38%, transparent 68%, #03163b99);
+}
+.streak-copy {
+  margin:max(58px, 10cqh) auto 0;
+  width:min(96cqw, 56cqh);
+  font:600 min(5.3cqw, 2.9cqh)/1.4 system-ui, sans-serif;
+  text-shadow:0 2px 6px #041939aa;
+}
+.streak-copy em { font:italic bold min(7.7cqw, 4.2cqh)/1.1 Georgia, serif }
+.streak-copy svg {
+  display:block;
+  width:100%;
+  margin:1.6cqh auto .5cqh;
+  filter:drop-shadow(0 0 5px #ffae345e);
+}
+.streak-copy strong {
+  display:block;
+  margin-bottom:1cqh;
+  color:#ffca62;
+  font:bold min(11cqw, 6cqh)/1.1 Georgia, serif;
+  letter-spacing:-.04em;
+  white-space:nowrap;
+}
+.streak-copy[data-long] strong { font-size:min(9.4cqw, 5.2cqh) }
+.streak-copy span { display:block; color:#bfe2ff; font-size:.92em }
+.ogu-page:has(.streak-view) .ogu-action { text-shadow:0 1px 5px #031633, 0 0 12px #031633 }

@@ -8,6 +8,8 @@ export interface Story {
   scene: (elapsedMs: number) => ReactNode;
   /** Expose scene controls to assistive technology and remount on replay. */
   interactive?: boolean;
+  sharePanel?: (close: () => void) => ReactNode;
+  finale?: boolean;
   /** Optional motion on the last frame. Return a cleanup that freezes it. */
   startAmbient?: () => (() => void) | undefined;
   action?: { primary?: boolean; label: string; title: string; content: ReactNode };
@@ -47,6 +49,7 @@ export function StoryPlayer({
   const story = stories[current];
   const [manual, setManual] = useState(false);
   const [panel, setPanel] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -59,7 +62,7 @@ export function StoryPlayer({
   useEffect(() => {
     if (document.activeElement === document.body) reader.current?.focus({ preventScroll: true });
   }, [Boolean(story)]);
-  const suspended = paused || manual || panel || held || hidden;
+  const suspended = paused || manual || panel || sharing || held || hidden;
   const stopped = suspended || ended;
   const startAmbient = story?.startAmbient;
   useEffect(() => {
@@ -104,6 +107,7 @@ export function StoryPlayer({
     time.current = 0;
     setElapsed(0);
     setPanel(false);
+    setSharing(false);
     setEnded(false);
   }, [story?.id, duration]);
   useEffect(() => {
@@ -137,7 +141,7 @@ export function StoryPlayer({
       aria-label="Итоги в ОГУ"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (panel || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (sharing || panel || e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.key === 'ArrowRight') step(1);
         else if (e.key === 'ArrowLeft') step(-1);
         else if (e.key === 'ArrowUp' && details) setPanel(true);
@@ -150,6 +154,7 @@ export function StoryPlayer({
       <div className="ogu-page" onContextMenu={(e) => e.preventDefault()}>
         <div
           className="ogu-art"
+          data-suspended={suspended || reduce || undefined}
           aria-hidden={story.interactive ? undefined : true}
           key={story.interactive ? story.id + ':' + replay : story.id}
         >
@@ -171,6 +176,15 @@ export function StoryPlayer({
           {current + 1} из {stories.length}. {story.title}
         </span>
         <div className="ogu-controls">
+          {story.sharePanel && !story.finale && (ended || manual) && (
+            <button type="button" aria-label="Поделиться историей" aria-haspopup="dialog"
+              onClick={() => setSharing(true)}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             aria-label={ended ? 'Повторить историю' : manual ? 'Продолжить' : 'Пауза'}
@@ -241,6 +255,12 @@ export function StoryPlayer({
             />
           ))}
         </div>
+        {story.finale && (ended || reduce) && (
+          <div className="year-pass-actions">
+            <button type="button" aria-haspopup="dialog" onClick={() => setSharing(true)}>Поделиться итогами</button>
+            <button type="button" onClick={() => move(0)}>Пересмотреть</button>
+          </div>
+        )}
         {ended && current < stories.length - 1 && !details && (
           <button type="button" className="ogu-next ogu-primary" onClick={() => step(1)}>
             Дальше →
@@ -256,6 +276,10 @@ export function StoryPlayer({
           </button>
         )}
       </div>
+      {sharing && story.sharePanel?.(() => {
+        setSharing(false);
+        requestAnimationFrame(() => reader.current?.focus({ preventScroll: true }));
+      })}
       {panel && details && (
         <dialog
           ref={dialog}

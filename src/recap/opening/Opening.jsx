@@ -1,7 +1,20 @@
+import { campusFrame, previewOrder } from "./direction.js";
+import { gapData } from "./gap.js";
+import { singleData } from "./single.js";
 import { longestDay } from "./longest.js";
 import { rhythmStory } from "./Rhythm.jsx";
 import { studyStory } from "./Study.jsx";
 import { quizStory } from "./Quiz.jsx";
+import { teachersStory } from "./Teachers.jsx";
+import { gapStory } from "./Gap.jsx";
+import { streakStory } from "./Streak.jsx";
+import { earlyStory } from "./Early.jsx";
+import { gradesStory } from "./Grades.jsx";
+import { singleStory } from "./Single.jsx";
+import { shortestStory, dawnStory, weekdayStory } from "./Records.jsx";
+import { crossingStory, sportStory } from "./CampusExtras.jsx";
+import { presenceStory, subjectPresenceStory } from "./Presence.jsx";
+import { yearPassStory } from "./YearPass.jsx";
 import { Longest, dayDuration, recordFrame, drift } from "./Longest.jsx";
 import { entrances, entriesText } from "./entries";
 import { mapFrame } from "./entryMap";
@@ -10,6 +23,8 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { campusTimeline, passFrame, seasonPass } from "./seasonPass";
 import { StoryPlayer } from "../ui/StoryPlayer";
+import { ShareCard } from "./ShareCard";
+import { shareFact } from "./shareFact.js";
 import { Owl } from "../ui/Artwork";
 import { openingData } from "../product/index.ts";
 import { mountScene } from "./scene";
@@ -86,6 +101,11 @@ function Frame({ stage, scene, elapsed, pass, fallback, data, gate = false, dura
     if (data && !day) frame.pins = pins.current;
     stage.time = elapsed;
     stage.frame = frame;
+    if (fallback) {
+      const image = stage.host.querySelector(".opening > img");
+      const src = frame?.sceneDate ? backgrounds[frame.month] : winter;
+      if (image && image.getAttribute("src") !== src) image.src = src;
+    }
     scene.current?.render(elapsed, frame);
   }, [stage, scene, elapsed, pass, data, gate, duration, fallback, day, backdrop]);
   return <>
@@ -176,14 +196,42 @@ export function Opening({ snapshot, demo, onClose, paused = false, withTime = tr
         ...rhythm,
         scene: elapsed => <><CampusSlot stage={stage} concealed />{rhythm.scene(elapsed)}</>,
       });
-      const renderCampus = elapsed =>
-        <Frame {...{stage, scene, elapsed, fallback}} backdrop={winterView} />;
-      for (const createStory of [studyStory, quizStory]) {
-        const story = createStory(snapshot, renderCampus);
-        if (story) pages.push({ startAmbient: ambient, ...story });
+      function addStory(createStory) {
+        let eventAt;
+        // Factories defer rendering until StoryPlayer selects their page.
+        const story = createStory(snapshot, (elapsed, backdrop) =>
+          <Frame {...{stage, scene, elapsed, fallback}}
+            backdrop={campusFrame(story, elapsed, winterView, backdrop ?? eventAt?.(elapsed))} />);
+        if (story) {
+          if (story.id === "gap") {
+            const gap = gapData(snapshot);
+            if (gap) eventAt = () => ({ sceneDate: gap.date, sceneClock: gap.from });
+          }
+          if (story.id === "single") {
+            const dates = singleData(snapshot)?.days;
+            // Match the ten sampled tickets in Single, holding the final date on the summary.
+            if (dates?.length) eventAt = elapsed => {
+              const step = Math.max(0, Math.min(9, Math.floor((elapsed - 1550) / 240)));
+              const at = dates.length > 10 ? dates[Math.round(step * (dates.length - 1) / 9)]
+                : dates[Math.min(step, dates.length - 1)];
+              return { sceneDate: at.slice(0, 10), sceneClock: at.slice(11, 16) };
+            };
+          }
+          pages.push({ startAmbient: ambient, ...story });
+        }
       }
+      [
+        crossingStory, shortestStory, weekdayStory, dawnStory, earlyStory, studyStory,
+        quizStory, teachersStory, sportStory, singleStory, gapStory, presenceStory,
+        subjectPresenceStory, streakStory, gradesStory, yearPassStory,
+      ].forEach(addStory);
     }
-    return pages;
+    const source = { snapshot, pass, data, day, year: profile.year };
+    return previewOrder(pages).map(story => ({
+      ...story,
+      sharePanel: story.sharePanel ?? (close => <ShareCard year={profile.year} id={story.id}
+        fact={() => shareFact(story, source)} close={close} />),
+    }));
   }, [snapshot, withTime, stage, profile, fallback]);
   return <>
     <StoryPlayer paused={paused} className="opening-player" stories={stories} onClose={onClose} />

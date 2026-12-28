@@ -214,6 +214,7 @@ export type Lesson = Ref & {
   room: Maybe<Key>;
   building: Maybe<Key>;
   teachers: Key[];
+  teacherNames?: Record<Key, string>;
   modality: 'onsite' | 'online' | 'mixed' | 'unknown';
   gates: Tri;
   state: 'planned' | 'cancelled' | 'replaced' | 'held' | 'unknown';

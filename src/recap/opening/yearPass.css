@@ -1,0 +1,26 @@
+.opening-slot:has(+ .year-finale) .opening :is(h1, svg, aside) { display:none !important; }
+.year-finale {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+}
+.year-pass-actions {
+  position:absolute;
+  bottom:2%;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:1cqw;
+  font-size:min(4cqw,2.7cqh);
+}
+.ogu-reader .year-pass-actions button:first-child {
+  background:#ffd277;
+  color:var(--ink);
+  border-radius:99px;
+}
+.ogu-reader .year-pass-actions button { padding:0 3cqw; color:var(--cream); }
+.ogu-share label { display:flex; align-items:center; gap:8px; }
+.ogu-share label input { width:20px; height:20px; }

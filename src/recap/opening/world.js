@@ -205,7 +205,7 @@ export function world() {
       }
       const y = elevation(start),
         dy = (elevation(end) - y) / count;
-      panel(0, y, w, count * dy, 0.18, 0x244880);
+      panel(0, y, w, count * dy, 0.18, 0x453c35);
       for (let row = 0; row < count; row++)
         for (let j = 0; j < cols; j++) {
           const on = row === 0 || row === 3 ? lit : !lit;
@@ -213,8 +213,8 @@ export function world() {
           panel(
             ((j + 0.5) / cols - 0.5) * w,
             y + row * dy + 0.48,
-            w / cols - 1.7,
-            dy - 0.96,
+            w / cols - 1.05,
+            dy - 0.72,
             0.56,
             on
               ? (j + row) % 3

@@ -58,17 +58,30 @@ export async function digest(value: string) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// RefKey is synchronous. Resolve a layer of references, then retry with their stable values.
-// References stay opaque. Retain only the display labels of personal entry gates.
+function teacherLabel(value: unknown) {
+  if (typeof value !== 'string') return;
+  const match = /^([а-яёa-z]{2,40}(?:-[а-яёa-z]{2,40})*)\s+([а-яёa-z]+)(?:\.\s*|\s+)([а-яёa-z]+)\.?$/i.exec(value);
+  if (!match) return;
+  const [, surname, first, middle] = match;
+  const family = surname.replace(/(^|-)[а-яёa-z]/gi, s => s.toUpperCase());
+  return family + ' ' + first[0].toUpperCase() + '. ' + middle[0].toUpperCase() + '.';
+}
+
+// Attach local display labels only after identity resolution, outside the keys.
 export async function parsePage(input: Delivery) {
   const keys = new Map<string, string>();
   for (let round = 0; round < 8; round++) {
     const pending = new Map<string, string>();
     const locations = new Map<string, { building: string; gate: string }>();
+    const teachers = new Map<string, string>();
     const parsed = createParser((...fields) => {
       const s = JSON.stringify(fields);
       if (!keys.has(s) && !pending.has(s)) pending.set(s, 'pending-' + pending.size);
       const id = keys.get(s) ?? pending.get(s)!;
+      if (fields[0] === 'teacher' && keys.has(s)) {
+        const label = teacherLabel(fields[2]);
+        if (label) teachers.set(id, label);
+      }
       if (fields[0] === 'gate' && input.request.source === 'scud') {
         const [, , building, gate] = fields;
         const label = (v: unknown): v is string =>
@@ -79,7 +92,13 @@ export async function parsePage(input: Delivery) {
     })(input);
     if (!pending.size) {
       for (const f of parsed.facts) {
-        if (f.kind !== 'edge' || f.direction !== 'in' || !f.point.gate) continue;
+        if (f.kind === 'lesson') {
+          for (const id of f.teachers) {
+            const label = teachers.get(id);
+            if (label) (f.teacherNames ??= {})[id] = label;
+          }
+        }
+        if (f.kind !== 'edge' || !f.point.gate) continue;
         const location = locations.get(f.point.gate);
         if (location) f.location = location;
       }

@@ -1,3 +1,4 @@
+import { facades, firstEntry } from "./facades";
 import { m, heights as H, entryOffset } from "./heights";
 // Pixel coordinates on the supplied 1246 x 894 overhead plan, north at top.
 // Anchor at the centre of the library, excluding its portico.
@@ -227,6 +228,12 @@ export function plan({ box, line, quad, rect, hall, fir, lamp, group }) {
   const ochre = 0xffd5a5;
   group(21);
   wing(215, 506, 394, 543, H.one, ochre, red);
+  // Between the chapel axis (263) and the eastern footpath (309).
+  const entrance = 287;
+  firstEntry(box, quad, X(entrance), Z(543), X(215), X(394));
+  group(0);
+  way(10, [entrance, 551, entrance, 568, 309, 578]);
+  group(21);
   wing(215, 463, 253, 506, H.one, ochre, red);
   wing(358, 461, 394, 506, H.one, ochre, red);
   group(0);
@@ -263,26 +270,22 @@ export function plan({ box, line, quad, rect, hall, fir, lamp, group }) {
   bridge(611, 322, 651, 348, 11);
   bridge(694, 412, 707, 461, 19);
   // Dining hall, dormitory 4 and its narrow link to teaching block 4.
-  wing(964, 285, 1110, 394, H.canteen, 0xffd697);
+  const facade = facades({ box, quad, rect, group });
+  function building(l, t, r, b, height, type, door) {
+    facade(X((l+r)/2), Z((t+b)/2), (r-l)*scale, (b-t)*scale, height*m, type, door);
+  }
+  building(964, 285, 1110, 394, H.canteen, "dining");
   wing(962, 103, 1110, 153, H.dorm4, 0xe6bc98);
   bridge(1027, 153, 1040, 176, 14);
-  group(24);
-  wing(955, 175, 1128, 227, H.four);
-  group(40);
-  wing(861, 32, 922, 231, H.twenty, 0xffd694);
-  group(24);
-  wing(922, 167, 955, 231, H.four, 0xe7a475);
-  group(23);
-  wing(556, 466, 611, 542, H.three);
-  wing(611, 460, 871, 511, H.three);
-  wing(800, 260, 848, 432, H.three);
-  wing(800, 432, 841, 460, H.three);
+  building(955, 175, 1128, 227, H.four, 4);
+  building(861, 32, 922, 231, H.twenty, 20);
+  building(922, 167, 955, 231, H.four, "link");
+  building(556, 466, 611, 542, H.three, 3);
+  building(611, 460, 871, 511, H.three, 3, third[0]);
+  building(800, 260, 848, 432, H.three, 3);
+  building(800, 432, 841, 460, H.three, 3);
   wing(871, 460, 984, 520, H.auditorium);
   wing(899, 430, 974, 460, H.auditorium);
-  const [x, z] = third;
-  box(x, 0, z + 2, 37, 11, 6, navy);
-  box(x, 11, z + 3, 39, 2, 9, snow);
-  for (let i = -2; i <= 2; i++) box(x + i * 7, 1, z + 5.1, 5, 9, 0.5, 0xffc65d);
   group(0);
   const [fx, fz] = fountain;
   for (let i = 0; i < 5; i++) {

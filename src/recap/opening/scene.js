@@ -1,11 +1,12 @@
 import { makeShadows, daySky } from "./daylight";
 import { mapPose, positionPins } from "./entryMap";
 import { flight } from "./flight";
+import { panorama } from "./direction.js";
 import { world } from "./world";
 import { months } from "./months";
 const FRAGMENT = `precision highp float;
 varying vec3 tint,pos;
-varying float kind;
+varying float materialId;
 uniform vec3 lawn,needles;
 uniform vec4 weather; // snow, wet pavement, twilight, flowers
 uniform float autumn;
@@ -13,6 +14,8 @@ uniform sampler2D shadeMap;
 uniform vec3 sunDirection;
 uniform vec4 sun; // ground projection x,z, strength (-1 outside 05), low sun warmth
 varying float heat,dist;uniform vec3 mist;void main(){
+ // WebGL 1 interpolates even constant IDs with small rounding errors.
+ float kind=floor(materialId+.5);
  float snow=weather.x, wet=weather.y, night=weather.z;
  vec3 c=tint;
  vec2 p=floor(pos.xz*.72);
@@ -44,8 +47,12 @@ varying float heat,dist;uniform vec3 mist;void main(){
  bool pane=kind>24.5 || ((kind==19. || kind==20.) && heat>0.);
  if(pane){
    float glow=heat*(.20+1.15*tint.r);
-   vec3 blue=mix(vec3(.06,.14,.34),vec3(.29,.50,.78),tint.g);
-   c=mix(blue,mix(vec3(1.,.58,.14),vec3(1.,.93,.63),tint.g),min(glow,1.));
+   vec3 reflection=mix(vec3(.06,.14,.34),vec3(.29,.50,.78),tint.g);
+   if(kind==25.){
+     reflection=mix(vec3(.31,.28,.26),vec3(.73,.68,.59),tint.g);
+     reflection*=1.-.24*night-.18*smoothstep(125.,155.,pos.y);
+   }
+   c=mix(reflection,mix(vec3(1.,.58,.14),vec3(1.,.93,.63),tint.g),min(glow,1.));
    lit=true;
  }
  if(abs(kind-9.)<.1 && c.r>.65){lit=true;c=vec3(1.,.8,.4);}
@@ -109,17 +116,23 @@ export function mountScene(root, profile) {
     ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
   const mix = (x, y, k) => x + (y - x) * k;
   const vertex = `attribute vec3 p,c;attribute float id;uniform vec3 eye;uniform vec4 view;
-varying vec3 tint,pos;varying float kind,heat,dist;uniform float lights[9];
+varying vec3 tint,pos;varying float materialId,heat,dist;uniform float lights[9];
+uniform vec4 facade;
 void main(){
  vec3 v=p-eye;
  float a=cos(view.x),b=sin(view.x),s=sin(view.y),w=cos(view.y);
  float x=a*v.x+b*v.z,z=a*v.z-b*v.x;
  float depth=-w*z-s*v.y;
  gl_Position=vec4(x*view.z/view.w,(w*v.y-s*z)*view.z,depth*1.001-4.,depth);
- pos=p;tint=c;kind=id;dist=depth;heat=0.;
+ pos=p;tint=c;materialId=id;dist=depth;heat=0.;
  if(id==29.)heat=lights[0];if(id==30.)heat=lights[1];if(id==31.)heat=lights[2];if(id==32.)heat=lights[3];
  if(id==34.)heat=lights[4];if(id==25.)heat=lights[5];if(id==48.)heat=lights[6];
  if(id==19.)heat=lights[7];if(id==20.)heat=lights[8];
+ if(id==31. && facade.x>=0. && abs(p.z-facade.w)<1.){
+   vec2 pane=floor(vec2((p.x-facade.y)/facade.z,(p.y-1.3)/6.58));
+   float phase=fract(dot(pane,vec2(.371,.613)));
+   heat=(2.25+.28*sin(pane.x+pane.y))*smoothstep(phase*1.14,phase*1.14+.14,facade.x);
+ }
 }`;
   function program(v, f) {
     const pr = gl.createProgram();
@@ -240,9 +253,9 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     const aspect = canvas.width / canvas.height;
     if (pass) {
       let pose = flight([...eye, yaw, pitch], pass.flight);
+      if (pass.camera) pose = pass.camera(pose, aspect);
       if (pass.data) pose = mapPose(pose, pass, aspect);
-      if (pass.light) {
-        const panorama = [-120, 166, 525, .34, -.095];
+      if (pass.light && !pass.sceneDate) {
         const rise = Math.sin(Math.PI*pass.move);
         pose = panorama.map((v,i)=>mix(pose[i],v,pass.move));
         pose[1] += 85*rise;
@@ -271,7 +284,7 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     const light = pass?.light;
     const v = light ? light.v.map((c,i)=>mix(months[11][i],c,pass.move)) : pass ? months[pass.previous].map((value, i) =>
       mix(value, months[pass.month][i], pass.blend)) : months[11];
-    snow = light ? 1-pass.move : v[12];
+    snow = light && !pass.sceneDate ? 1-pass.move : v[12];
     const lights = known.map((n) => {
       if (light && !pass.data) return light.night;
       const j = ids.indexOf(n);
@@ -333,6 +346,7 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     gl.uniform3fv(uniform(pr, "eye"), eye);
     gl.uniform4f(uniform(pr, "view"), yaw, pitch, focal, aspect);
     gl.uniform1fv(uniform(pr, "lights[0]"), lights);
+    gl.uniform4fv(uniform(pr, "facade"), pass?.facade ?? [-1,0,1,0]);
     gl.uniform3fv(uniform(pr, "mist"), mist);
     gl.uniform3fv(uniform(pr, "lawn"), v.slice(0, 3));
     gl.uniform3fv(uniform(pr, "needles"), v.slice(3, 6));
