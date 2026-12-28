@@ -1,0 +1,72 @@
+.record-day, .record-air {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+}
+.record-day {color:#fff6dd;text-align:center}
+.record-day .season-stills {
+  top:calc(0px - var(--sky));
+  bottom:calc(0px - var(--ground));
+  background:#102856;
+}
+.record-day .season-stills img {
+  mask-image:linear-gradient(transparent 25%,black 55%);
+}
+.opening-slot:has(~ .record-day) .opening[data-static] h1 {display:none}
+.record-copy {
+  position:absolute;
+  inset:max(calc(3.3cqh + 46px),9cqh) 4% auto;
+  font:600 min(4.4cqw,2.25cqh)/1.25 system-ui;
+  font-variant-numeric:tabular-nums;
+}
+.record-copy em {
+  font:italic bold min(6.6cqw,3.55cqh)/1.12 Georgia,serif;
+}
+.record-date {margin-top:.65cqh}
+.record-number {
+  display:grid;
+  margin:.6cqh 0 1.4cqh;
+  font:bold min(12cqw,6.45cqh)/1.12 Georgia,serif;
+  color:#ffca62;
+  letter-spacing:-.03em;
+}
+.record-number strong {grid-area:1/1}
+.record-track, .record-bounds {
+  position:relative;
+  margin:auto;
+  width:84%;
+}
+.record-track {
+  height:5px;
+  overflow:hidden;
+  border-radius:4px;
+  background:#0c285b94;
+}
+.record-track i, .record-track b {
+  display:block;
+  height:100%;
+}
+.record-track i {position:absolute}
+.record-track b {
+  background:#ffca62;
+  transform-origin:left;
+}
+.record-bounds {
+  display:flex;
+  justify-content:space-between;
+  margin-top:.45cqh;
+  font-size:.94em;
+}
+.record-fact {
+  max-width:90%;
+  margin:.8cqh auto 0;
+  text-wrap:balance;
+}
+.record-air {overflow:hidden}
+.record-air svg {position:absolute;width:4%;opacity:.82}
+.record-air svg:nth-child(2) {width:3%}
+@container (max-height:590px) {
+  .record-number {margin:.3cqh 0 .65cqh}
+  .record-copy {top:calc(3.3cqh + 42px)}
+  .record-air {display:none}
+}

@@ -14,6 +14,7 @@ import {
   type Options,
 } from './index.ts';
 import { Limited } from './transport.ts';
+import { lessonGaps, recapSources } from './session.ts';
 import { makeCard } from './check.ts';
 import './live.css';
 
@@ -172,7 +173,9 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
   const instance = useRef<RecapSession | undefined>(undefined);
   const [data, show] = useState<Snapshot>();
 
-  const [opening, showOpening] = useState(false);
+  // Swap the live preview in place so the current story keeps its playback position.
+  const [opening, showOpening] = useState<Snapshot>();
+  const [preview, setPreview] = useState<Snapshot>();
   const [viewed, setViewed] = useState(false);
   const [status, tell] = useState('');
   const [busy, working] = useState(false);
@@ -186,7 +189,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
   const serial = useRef(0);
   const form = useRef<HTMLFormElement>(null);
   const close = React.useCallback(() => {
-    showOpening(false);
+    showOpening(undefined);
     setViewed(true);
   }, []);
   useEffect(() => bindHost(host, opening ? close : null, pause), [host, opening, close]);
@@ -208,7 +211,8 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       setReturning(false);
       setViewed(false);
 
-      showOpening(false);
+      showOpening(undefined);
+      setPreview(undefined);
       offer(false);
       tell('');
     });
@@ -230,6 +234,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
     if (!session) return;
     const id = ++serial.current;
     working(true);
+    setPreview(undefined);
     setLoading(loading);
     setFailed(false);
     tell('');
@@ -255,6 +260,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
         );
     } finally {
       if (id === serial.current) {
+        setPreview(undefined);
         working(false);
         setLoading(false);
       }
@@ -271,10 +277,15 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
     const credentials = active ? null : { login: input('login'), password: input('password') };
     void run(async (s) => {
       let failed = false;
+      let campus: Snapshot | undefined;
       const options: Options = {
         save,
         reloadPrevious,
-        sources: data && source ? [source] : ['study', 'scud'],
+        sources: data && source ? [source] : recapSources,
+        onCampusReady: (value) => {
+          campus = value;
+          setPreview(value);
+        },
         progress: (key, phase, until) => {
           if (phase === 'retry' && until) {
             tell(titles[key] + ' · повтор в ' + new Date(until).toLocaleTimeString('ru'));
@@ -286,13 +297,16 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       };
       const result = await (credentials ? s.login(credentials, options) : s.refresh(options));
       if (s.data !== result.data) return '';
+      if (campus) showOpening(current => current === campus ? result.data : current);
       show(result.data);
       setViewed(false);
       consent(save && result.saved);
       const ok = result.coverage.some((c) => ['complete', 'empty', 'partial'].includes(c.status));
       offer(ok && !result.saved);
       setReturning(false);
-      setFailed(!ok || failed || !!result.storageError);
+      const gap = result.coverage.some(c => c.request.source === 'attendance' || c.request.source === 'schedule')
+        && lessonGaps(result.data).length > 0;
+      setFailed(!ok || failed || !!result.storageError || !!result.interrupted);
       return (
         (!ok
           ? 'Не удалось обновить разделы. Попробуйте ещё раз.'
@@ -300,7 +314,11 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
             ? 'Сохранено на 30 дней.'
             : result.storageError
               ? 'Хранилище недоступно. Данные только в памяти.'
-              : 'Загружено без сохранения.') + (failed ? ' Проверьте фильтры в ЛК.' : '')
+              : 'Загружено без сохранения.') + (failed ? ' Проверьте фильтры в ЛК.' : '') +
+        (result.interrupted instanceof Limited
+          ? ' ОГУ ограничил запросы до ' + new Date(result.interrupted.until).toLocaleTimeString('ru') + '.'
+          : result.interrupted ? ' Часть разделов недоступна.' : '') +
+        (gap ? ' Данные о парах неполные. Можно обновить расписание отдельно.' : '')
       );
     }, true);
   }
@@ -313,7 +331,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       return 'Вы вышли.';
     });
   }
-  if (opening && data) return <OpeningView snapshot={data} paused={paused} onClose={close} />;
+  if (opening) return <OpeningView snapshot={opening} paused={paused} onClose={close} />;
   return (
     <main className="recap-live" data-state={loading ? 'loading' : data ? 'ready' : welcome ? 'welcome' : 'login'} data-paused={paused}>
       <header className="campus-hero">
@@ -334,6 +352,11 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
         {status || (loading ? 'Подключаемся к ОГУ…' : '')}
       </p>
       {loading && <small>Оставь окно открытым, пока мы загружаем данные и возвращаем настройки ЛК.</small>}
+      {loading && preview && (
+        <button className="primary" id="preview" onClick={() => showOpening(preview)}>
+          Смотреть первые истории
+        </button>
+      )}
       {loading && <button id="logout" onClick={logout}>Остановить и выйти</button>}
       <div hidden={loading}>
       {welcome && (
@@ -367,7 +390,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       {data && (
         <section>
           <Coverage data={data} />
-          <button className="primary" id="read" disabled={busy} onClick={() => showOpening(true)}>
+          <button className="primary" id="read" disabled={busy} onClick={() => showOpening(data)}>
             {returning || viewed ? 'Смотреть снова' : 'Начать'}
           </button>
         </section>
@@ -397,7 +420,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
               onClick={() => {
                 if (
                   confirm(
-                    'Сохранить группу, оценки и отметки проходов на 30 дней? Все пользователи профиля браузера смогут их открыть.',
+                    'Сохранить группу, расписание, посещаемость, оценки и проходы на 30 дней? Все пользователи профиля браузера смогут их открыть.',
                   )
                 )
                   void run(async (s) => {
@@ -454,7 +477,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
               onChange={(e) => consent(e.target.checked)} />
             Сохранить итоги на 30 дней
           </label>
-          {save && <small>Группа, проходы и загруженные оценки будут доступны всем, кто использует этот профиль браузера.</small>}
+          {save && <small>Группа, проходы, расписание, посещаемость и загруженные оценки будут доступны всем, кто использует этот профиль браузера.</small>}
           <button className="primary" type="submit" id="submit" disabled={busy}>
             {active ? 'Обновить из ЛК' : 'Войти и собрать итоги'}
           </button>
@@ -469,9 +492,9 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
                 value={source}
                 onChange={(e) => choose(e.target.value as Source | '')}
               >
-                <option value="">Обучение и проходы</option>
+                <option value="">Обучение, проходы и пары</option>
                 {Object.entries(titles)
-                  .filter(([k]) => !['schedule', 'holdings'].includes(k))
+                  .filter(([k]) => k !== 'holdings')
                   .map(([k, label]) => (
                     <option key={k} value={k}>
                       {label}
@@ -480,6 +503,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
               </select>
             </label>
           <small>
+            {source === 'schedule' && 'Полная загрузка расписания за год может занять несколько минут. '}
             Загрузка может временно изменить фильтры ЛК. Не закрывайте страницу до окончания.
           </small>
           </details>}

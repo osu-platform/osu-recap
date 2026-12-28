@@ -1,6 +1,11 @@
+import { longestDay } from "./longest.js";
+import { Longest, dayDuration, recordFrame, drift } from "./Longest.jsx";
+import { entrances, entriesText } from "./entries";
+import { mapFrame } from "./entryMap";
+import { EntryScene } from "./EntryScene";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { passFrame, seasonPass } from "./seasonPass";
+import { campusTimeline, passFrame, seasonPass } from "./seasonPass";
 import { StoryPlayer } from "../ui/StoryPlayer";
 import { Owl } from "../ui/Artwork";
 import { openingData } from "../product/index.ts";
@@ -55,21 +60,25 @@ function Campus({ profile, demo, scene, stage, fallback, setFallback }) {
 
 // StoryPlayer keys its art by story ID. Move the portal host, keeping the
 // actual canvas, its context and the cached winter frame attached to Campus.
-function Frame({ stage, scene, elapsed, pass, fallback }) {
+function Frame({ stage, scene, elapsed, pass, fallback, data, gate = false, duration, day }) {
   const slot = useRef(null);
-  const frame = pass ? passFrame(pass, elapsed) : null;
+  const pins = useRef(null);
+  const frame = day ? recordFrame(day,data,elapsed) : data ? mapFrame(data, elapsed, gate, duration) : pass ? passFrame(pass, elapsed) : null;
   useLayoutEffect(() => {
     const node = slot.current;
     node.appendChild(stage.host);
     return () => stage.host.remove();
   }, [stage]);
   useLayoutEffect(() => {
+    if (data && !day) frame.pins = pins.current;
     stage.time = elapsed;
     stage.frame = frame;
     scene.current?.render(elapsed, frame);
-  }, [stage, scene, elapsed, pass]);
+  }, [stage, scene, elapsed, pass, data, gate, duration, fallback, day]);
   return <>
     <div className="opening-slot" ref={slot} />
+    {day && <Longest {...{day, frame, elapsed}} entrances={data} still={fallback && backgrounds[day.month]} />}
+    {data && !day && <EntryScene {...{frame, pins, elapsed, fallback, gate}} />}
     {pass && <div className="season-pass" style={{
       "--month": frame.monthOpacity, "--result": frame.reveal, "--extra": frame.extra,
       "--counter": frame.fade, "--pulse": frame.pulse,
@@ -100,7 +109,8 @@ export function Opening({ snapshot, demo, onClose, paused = false, withTime = tr
   const [stage] = useState(() => ({host: document.createElement("div"), time: 0, frame: null}));
   const profile = useMemo(() => openingData(snapshot), [snapshot]);
   const stories = useMemo(() => {
-    const pass = withTime && seasonPass(snapshot);
+    const timeline = withTime && campusTimeline(snapshot);
+    const pass = withTime && seasonPass(snapshot,timeline);
     const ambient = () => scene.current?.startSnow();
     const pages = [{
       id: "opening",
@@ -115,6 +125,36 @@ export function Opening({ snapshot, demo, onClose, paused = false, withTime = tr
       durationMs: pass.durationMs,
       startAmbient: ambient,
       scene: (elapsed) => <Frame stage={stage} scene={scene} elapsed={elapsed} pass={pass} fallback={fallback} />,
+    });
+    const data = withTime && entrances(snapshot);
+    if (data) {
+      const duration = 6400;
+      pages.push({
+        id: "entrances",
+        title: entriesText(data.total) + " в ОГУ. " + data.rows.map(r => r.label + " — " + r.count).join(", "),
+        durationMs: duration,
+        startAmbient: ambient,
+        scene: elapsed => <Frame {...{stage, scene, elapsed, data, fallback, duration}} />,
+      });
+    }
+    if (data?.gate) {
+      const duration = 5300;
+      const {label, gate, count} = data.gate;
+      pages.push({
+        id: "familiar-gate",
+        title: label + " · Турникет № " + gate + " · " + entriesText(count),
+        durationMs: duration,
+        startAmbient: ambient,
+        scene: elapsed => <Frame {...{stage, scene, elapsed, data, fallback, duration}} gate />,
+      });
+    }
+    const day = withTime && longestDay(snapshot,timeline);
+    if (day) pages.push({
+      id:"longest-day",
+      title:[day.title,day.date,day.duration,day.start,day.end,day.fact].filter(Boolean).join(" · "),
+      durationMs:dayDuration,
+      startAmbient:() => drift(stage),
+      scene:elapsed => <Frame {...{stage,scene,elapsed,day,data,fallback}} />,
     });
     return pages;
   }, [snapshot, withTime, stage, profile, fallback]);

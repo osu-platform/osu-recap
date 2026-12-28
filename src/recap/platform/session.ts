@@ -1,4 +1,4 @@
-import { calculate, publicCard, snapshot, windowOf, applyChoices } from '../core/index.ts';
+import { calculate, publicCard, snapshot, windowOf, applyChoices, sourceCoverage, ranges } from '../core/index.ts';
 import type { Snapshot, Period, Choice } from '../core/index.ts';
 import { Direct, AccessError, now } from './transport.ts';
 import { schemaVersion, version as parserVersion } from '../core/parse.ts';
@@ -14,6 +14,13 @@ export const defaults: Source[] = [
   'statements',
   'educ',
 ];
+export const recapSources: Source[] = ['study', 'scud', 'attendance', 'schedule'];
+export function lessonGaps(data: Snapshot) {
+  const scheduled = new Set(
+    data.parts.filter(p => p.request.source === 'schedule').flatMap(p => p.accepted.flatMap(days)),
+  );
+  return ranges(sourceCoverage(data, 'attendance').missing.flatMap(days).filter(d => !scheduled.has(d)));
+}
 export function year2026(): Period {
   return {
     campaign: '2026',
@@ -82,6 +89,7 @@ const samePeriod = (a: Period, b: Period) =>
   a.bounds.until === b.bounds.until &&
   JSON.stringify(a.terms) === JSON.stringify(b.terms);
 export type Options = {
+  onCampusReady?: (preview: Snapshot) => void;
   sources?: Source[];
   period?: Period;
   save?: boolean;
@@ -271,7 +279,22 @@ export class RecapSession {
       if ([old, state?.record].some((r) => r && r.data.scope.profile !== profile))
         throw new AccessError('accountChanged');
       const scope = { profile, program: null, group };
-      const incoming = await transport.collect(scope, period, sources, main);
+      const auto = sources.includes('attendance') && sources.includes('schedule') &&
+        !(upgrade && previous.parts.some(p => p.request.source === 'schedule' && successful(p)));
+      const primary = auto ? sources.filter(s => s !== 'attendance' && s !== 'schedule') : sources;
+      const incoming = await transport.collect(scope, period, primary, main);
+      if (auto) {
+        const partial = () => snapshot(scope, period, incoming, upgrade ? undefined : previous, options.choices);
+        if (options.onCampusReady && primary.includes('scud')) {
+          const campus = partial();
+          if (campus.facts.some(f => f.kind === 'visit')) options.onCampusReady(campus);
+        }
+        incoming.push(...await transport.collect(scope, period, ['attendance'], main, {}));
+        // The journal already contains the timetable. Fill only missing study dates.
+        const gaps = lessonGaps(partial());
+        if (gaps.length && !transport.interrupted)
+          incoming.push(...await transport.collect(scope, period, ['schedule'], main, { gaps }));
+      }
       signal.throwIfAborted();
       const data = snapshot(
         scope,
@@ -301,7 +324,7 @@ export class RecapSession {
       signal.throwIfAborted();
       this.#credentials = credentials;
       this.#show(usable || !old ? record : { ...old, data });
-      return { data, saved, storageError, coverage: incoming.map((p) => p.coverage) };
+      return { data, saved, storageError, coverage: incoming.map((p) => p.coverage), interrupted: transport.interrupted };
     } catch (e) {
       if (
         !signal.aborted &&

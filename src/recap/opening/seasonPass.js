@@ -49,11 +49,16 @@ export function calendar(snapshot, firstVisit) {
   return { title: started ? "С начала учёбы" : "В ОГУ за год", sequence, dates };
 }
 
-export function seasonPass(snapshot) {
+export function campusTimeline(snapshot) {
   const visits = new Map();
-  const result = totals(calculate(snapshot, {
+  const metrics = calculate(snapshot, {
     campusDay: (day, seconds) => visits.set(day, seconds),
-  }));
+  });
+  return { metrics, visits };
+}
+
+export function seasonPass(snapshot, { metrics, visits } = campusTimeline(snapshot)) {
+  const result = totals(metrics);
   if (!result) return null;
   const { title, sequence, dates } = calendar(snapshot, visits.keys().next().value);
   // One segment per displayed month. Keep empty days so holidays pause the count.
@@ -65,8 +70,8 @@ export function seasonPass(snapshot) {
     seconds += visits.get(day) ?? 0;
     segments.get(key).push(seconds);
   }
-  const travel = 8800;
-  return { ...result, title, sequence, curve: [...segments.values()], travel, durationMs: travel + 4100 };
+  const travel = 11200;
+  return { ...result, title, sequence, curve: [...segments.values()], travel, durationMs: travel + 3600 };
 }
 
 const smooth = value => {
@@ -95,7 +100,7 @@ export function passFrame(pass, ms) {
     name: monthNames[month],
     monthOpacity: smooth((ms-490)/360) * (1-smooth((ms-travel-250)/340)),
     fade: smooth(ms/490),
-    pull: smooth(ms/3250),
+    flight: Math.min(1, Math.max(0, ms / (travel + 1600))),
     reveal,
     extra: smooth((ms-travel-1380)/510),
     end: ms >= durationMs,

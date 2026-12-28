@@ -116,7 +116,22 @@ function retryAt(response: Response) {
   return Number.isFinite(time) && time > Date.now() ? time : 0;
 }
 let nextStart = 0;
+// Prefer recent uncovered dates. A manual schedule refresh still covers the full range.
+function scheduleWindows(ranges: Days[], limit = Infinity) {
+  const windows: Days[] = [];
+  for (const range of ranges.slice().reverse()) {
+    let until = range.until;
+    while (until > range.from && windows.length < limit) {
+      const start = dateOf(stamp(until) - 14 * DAY);
+      const from = start < range.from ? range.from : start;
+      windows.push({ from, until });
+      until = from;
+    }
+  }
+  return windows.reverse();
+}
 export class Direct {
+  interrupted?: Limited | AccessError;
   #count = 0;
   #first?: { text: string; http: number; received: string };
   #limited(source: Source, response: Response) {
@@ -158,8 +173,8 @@ export class Direct {
           cooldown(),
         );
         this.#progress(source, 'retry', until);
-        while (Date.now() < until)
-          await throttle(Math.min(60000, until - Date.now()), this.#signal);
+        for (let left = until - Date.now(); left > 0; left = until - Date.now())
+          await throttle(Math.min(60000, left), this.#signal);
         this.#progress(source, 'loading');
       }
     }
@@ -263,6 +278,7 @@ export class Direct {
     period: Period,
     sources: Source[],
     main: { text: string; http: number; received: string },
+    optional?: { gaps?: Days[] },
   ) {
     const run = crypto.randomUUID(),
       parts: Parsed[] = [];
@@ -277,8 +293,9 @@ export class Direct {
     });
     const fail = (r: Request, e: unknown) => {
       this.#signal.throwIfAborted();
-      if (!(e instanceof AccessError) || !['network', 'http', 'filter'].includes(e.message))
-        throw e;
+      if (!(e instanceof AccessError)) throw e;
+      if (optional && (e instanceof Limited || e.message === 'denied')) this.interrupted = e;
+      else if (!['network', 'http', 'filter'].includes(e.message)) throw e;
       const p = createParser()({
         ok: false,
         reason: e.message === 'network' ? 'network' : 'http',
@@ -342,13 +359,9 @@ export class Direct {
         fail(request(target(range)), e);
         continue;
       }
-      const windows = schedule ? [] : quarters(period);
-      if (schedule)
-        for (let start = range.from; start < range.until; ) {
-          const until = dateOf(stamp(start) + 14 * DAY);
-          windows.push({ from: start, until: until < range.until ? until : range.until });
-          start = until;
-        }
+      const windows = schedule
+        ? scheduleWindows(optional?.gaps ?? [range], optional ? 3 : Infinity)
+        : quarters(period);
       const queue = windows.map((days) => ({ days, retry: true }));
       for (const [index, { days, retry }] of queue.entries()) {
         const r = request(target(days));
@@ -362,7 +375,7 @@ export class Direct {
           parts.push(parsed);
           if (retry && parsed.coverage.issues.some((i) => i.code === 'clipped')) {
             for (const gap of parsed.remaining.slice(0, 2))
-              if (gap.from > days.from || gap.until < days.until)
+              if ((!schedule || !optional || queue.length < 3) && (gap.from > days.from || gap.until < days.until))
                 queue.push({ days: gap, retry: false });
           }
         } catch (e) {
@@ -372,6 +385,10 @@ export class Direct {
         }
       }
       this.#progress(source, 'restoring');
+      if (this.interrupted) {
+        this.#progress(source, 'restoreFailed');
+        break;
+      }
       try {
         const { $ } = await this.#post(source, restore);
         if (
@@ -386,6 +403,10 @@ export class Direct {
           this.#progress(source, 'restoreFailed');
       } catch (e) {
         this.#progress(source, 'restoreFailed');
+        if (optional && (e instanceof Limited || (e instanceof AccessError && e.message === 'denied'))) {
+          this.interrupted = e;
+          break;
+        }
         if (!(e instanceof AccessError) || !['network', 'http'].includes(e.message)) throw e;
       }
     }

@@ -210,6 +210,7 @@ export function plan({ box, line, quad, rect, hall, fir, lamp, group }) {
   }
   // 13Г, clinic, west block 2 with courtyard, separate east wing and small annex.
   wing(110, 153, 227, 193, 23 / m, 0xe5cfb6);
+  group(11);
   wing(181, 262, 222, 429, H.clinic, 0xd3e4eb);
   group(22);
   wing(295, 164, 342, 236, H.two);
@@ -248,7 +249,9 @@ export function plan({ box, line, quad, rect, hall, fir, lamp, group }) {
   wing(401, 34, 692, 57, H.rearDorm, 0xd28464);
   wing(417, 57, 680, 76, H.rearDorm, 0xd28464);
   wing(680, 57, 818, 110, H.rearDorm, 0xd28464);
+  group(12);
   wing(519, 163, 624, 242, H.gym, 0xc0d5ef);
+  group(0);
   // Admissions, technical building, 6 (open west), overhead connection to 3.
   wing(565, 320, 611, 466, H.admissions);
   wing(646, 267, 746, 310, 16 / m, 0xc2c9d6);

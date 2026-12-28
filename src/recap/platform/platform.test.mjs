@@ -49,6 +49,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RecapSession, connect } from './index.ts';
 import { parsePage } from './transport.ts';
+import { recapSources } from './session.ts';
 test('prepared media uses only the selected host, without uploading an image', async () => {
   const tg = await connect({
     kind: 'telegram',
@@ -99,7 +100,7 @@ const table =
   '</tr></table>';
 let time = Date.now();
 function mock(t, handler) {
-  t.mock.method(Date, 'now', () => (time += 10000));
+  t.mock.method(Date, 'now', () => (time += 20000));
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     requests.push({ url, init });
@@ -166,6 +167,74 @@ test('inclusive filter dates and restoration', async (t) => {
   assert.equal(requests.length, 4);
   assert.equal(requests[2].init.body.get('visits_passdate_to'), '11.03.2026');
   assert.equal(requests[3].init.body.get('visits_passdate_from'), '02.01.2026');
+});
+const oneDay = '11.03.2026';
+const filter = (prefix, date = oneDay) =>
+  ['from', 'to'].map(end => '<input name="' + prefix + '_' + end + '" value="' + date + '">').join('');
+const visit = filter('visits_passdate') +
+  '<div class="legend"><i class="p-g">В учебном корпусе занятия</i></div>' +
+  '<div class="day_graph"><span class="date_visit">11.03.2026</span><div class="peaces-container">' +
+  '<div class="p-g" title="09:00 (X: 1) - 11:00 (Y: 1)"></div></div></div>';
+const row = cells => '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>';
+const course = [oneDay, 2, '09:40-11:10', 'Анализ (лк)', 'общая', '101'];
+const journal = filter('attendance_date') + '<table class="attendance_table" data-group="G">' +
+  row([...course, 'нет', 'A', '', '—']) + '</table>';
+const timetable = '<input name="start_date" value="11.03.2026"><input name="end_date" value="24.03.2026">' +
+  '<table class="timetable" data-group="G">' + row([...course, 'A']) + '</table>';
+test('recap shows visits before the journal and does not request covered weeks', async t => {
+  const s = new RecapSession();
+  t.after(() => s.dispose());
+  const original = filter('attendance_date', '02.01.2026');
+  const responses = [main, visit, visit, visit, original, journal, original];
+  const requests = mock(t, n => responses[n-1]);
+  let preview;
+  const result = await s.login(creds, {period, sources:recapSources, onCampusReady(data) {
+    assert.equal(requests.length, 4);
+    preview = data;
+  }});
+  assert.ok(preview.facts.some(f => f.kind === 'visit'));
+  assert.ok(!preview.facts.some(f => f.kind === 'lesson'));
+  assert.equal(requests.length, 7);
+  assert.equal(requests[6].init.body.get('attendance_date_from'), '02.01.2026');
+  assert.equal(result.data.facts.find(f => f.kind === 'lesson').origin, 'attendance');
+});
+test('unavailable journal falls back to the timetable and restores its original date', async t => {
+  const s = new RecapSession();
+  t.after(() => s.dispose());
+  const original = '<input name="start_date" value="02.01.2026">';
+  const requests = mock(t, n => [main, '', original, timetable, original, main, ''][n-1]);
+  const result = await s.login(creds, {period, sources:['attendance', 'schedule']});
+  assert.equal(requests.length, 5);
+  assert.equal(requests[3].init.body.get('start_date'), oneDay);
+  assert.equal(requests[4].init.body.get('start_date'), '02.01.2026');
+  assert.equal(result.data.facts.find(f => f.kind === 'lesson').origin, 'schedule');
+  await s.refresh({period,sources:['attendance','schedule']});
+  assert.equal(requests.length,7);
+  assert.ok(s.data.facts.some(f => f.kind === 'lesson' && f.origin === 'schedule'));
+});
+test('automatic fallback is bounded, explicit timetable refresh covers the whole period', async t => {
+  const s = new RecapSession();
+  t.after(() => s.dispose());
+  const requests = mock(t, n => n === 1 || n === 8 ? main : n === 2 ? '' :
+    '<input name="start_date" value="01.01.2026"><input name="end_date" value="31.12.2026"><div class="empty">Нет данных о занятиях</div>');
+  const year = { ...period, bounds:{from:'2026-01-01',until:'2027-01-01'}, cutoff:'2026-12-27T00:00:00' };
+  await s.login(creds, {period:year, sources:['attendance','schedule']});
+  assert.equal(requests.length, 7);
+  await s.refresh({period:year, sources:['schedule']});
+  assert.equal(requests.length, 7 + 1 + 2 + 26);
+});
+test('an exhausted journal rate limit marks filter risk and retains campus data', async t => {
+  const s = new RecapSession();
+  t.after(() => s.dispose());
+  const requests = mock(t, n => [main,visit,visit,visit,journal][n-1] ?? 'Вы слишком часто пытаетесь входить в систему');
+  const events = [];
+  const result = await s.login(creds, {period, sources:recapSources, progress:(key,phase) => events.push([key,phase])});
+  assert.equal(result.interrupted.message,'limit');
+  assert.ok(s.authorized);
+  assert.ok(s.data.facts.some(f => f.kind === 'visit'));
+  assert.deepEqual(events.at(-1), ['attendance','restoreFailed']);
+  assert.equal(requests.length,8);
+  time += 120000;
 });
 test('logout cancels late results', async (t) => {
   const s = new RecapSession();

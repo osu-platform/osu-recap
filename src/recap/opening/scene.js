@@ -1,3 +1,6 @@
+import { makeShadows, daySky } from "./daylight";
+import { mapPose, positionPins } from "./entryMap";
+import { flight } from "./flight";
 import { world } from "./world";
 import { months } from "./months";
 const FRAGMENT = `precision highp float;
@@ -6,6 +9,9 @@ varying float kind;
 uniform vec3 lawn,needles;
 uniform vec4 weather; // snow, wet pavement, twilight, flowers
 uniform float autumn;
+uniform sampler2D shadeMap;
+uniform vec3 sunDirection;
+uniform vec4 sun; // ground projection x,z, strength (-1 outside 05), low sun warmth
 varying float heat,dist;uniform vec3 mist;void main(){
  float snow=weather.x, wet=weather.y, night=weather.z;
  vec3 c=tint;
@@ -35,7 +41,7 @@ varying float heat,dist;uniform vec3 mist;void main(){
  }else if(c.b>.86 && c.g>.77 && c.b>c.r){
    c=mix(vec3(.47,.52,.62)*(.35+.65*c.g),c,snow);
  }
- bool pane=kind>24.5;
+ bool pane=kind>24.5 || ((kind==19. || kind==20.) && heat>0.);
  if(pane){
    float glow=heat*(.20+1.15*tint.r);
    vec3 blue=mix(vec3(.06,.14,.34),vec3(.29,.50,.78),tint.g);
@@ -54,6 +60,21 @@ varying float heat,dist;uniform vec3 mist;void main(){
     vec2 grid=vec2(pos.x+pos.z,pos.y)/vec2(7.,8.);
     if(fract(grid.x)<.45 && fract(grid.y)<.42 && fract(sin(dot(floor(grid),vec2(17.,8.)))*166.)>.72)c=vec3(.83,.64,.47);
    }
+ }
+ if(sun.z>=0. && kind!=10.){
+   vec2 uv=.5+(pos.xz-pos.y*sun.xy-vec2(80.,-150.))/1080.;
+   float shade=0.;
+   if(all(greaterThan(uv,vec2(0.))) && all(lessThan(uv,vec2(1.))))
+     shade=smoothstep(2.,6.,texture2D(shadeMap,uv).r*256.-pos.y);
+   #ifdef DAY_NORMALS
+     vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
+     float exposure=dot(normal,sunDirection);
+     shade=max(shade,1.-smoothstep(-.02,.08,exposure));
+   #endif
+   if(!lit){
+     c*=mix(vec3(1.),vec3(.56,.65,.85),shade*sun.z);
+     c*=mix(vec3(1.),vec3(1.18,.88,.62),sun.w*(1.-shade));
+   }else if(pane)c+=vec3(.29,.19,.09)*sun.w*(1.-shade);
  }
  float haze=smoothstep(560.,1650.,dist)*.53;
  float edge=max(smoothstep(250.,346.,-pos.x),max(smoothstep(525.,625.,pos.x),smoothstep(545.,565.,-pos.z)));
@@ -88,7 +109,7 @@ export function mountScene(root, profile) {
     ease = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
   const mix = (x, y, k) => x + (y - x) * k;
   const vertex = `attribute vec3 p,c;attribute float id;uniform vec3 eye;uniform vec4 view;
-varying vec3 tint,pos;varying float kind,heat,dist;uniform float lights[7];
+varying vec3 tint,pos;varying float kind,heat,dist;uniform float lights[9];
 void main(){
  vec3 v=p-eye;
  float a=cos(view.x),b=sin(view.x),s=sin(view.y),w=cos(view.y);
@@ -98,6 +119,7 @@ void main(){
  pos=p;tint=c;kind=id;dist=depth;heat=0.;
  if(id==29.)heat=lights[0];if(id==30.)heat=lights[1];if(id==31.)heat=lights[2];if(id==32.)heat=lights[3];
  if(id==34.)heat=lights[4];if(id==25.)heat=lights[5];if(id==48.)heat=lights[6];
+ if(id==19.)heat=lights[7];if(id==20.)heat=lights[8];
 }`;
   function program(v, f) {
     const pr = gl.createProgram();
@@ -154,7 +176,9 @@ void main(){
     out.set(points, model.length);
     return out;
   }
-  const pr = program(vertex, FRAGMENT);
+  const normals = gl.getExtension("OES_standard_derivatives")
+    ? "#extension GL_OES_standard_derivatives : enable\n#define DAY_NORMALS\n" : "";
+  const pr = program(vertex, normals + FRAGMENT);
   const data = extend(world()),
     buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -182,32 +206,52 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     ),
     gl.STATIC_DRAW,
   );
-  const known = [1, 2, 3, 4, 6, 17, 20];
-  const ids = profile.visited.filter((n) => known.includes(n));
+  const original = [1, 2, 3, 4, 6, 17, 20];
+  const known = [...original, 16, "ФОЗ"];
+  const ids = profile.visited.filter((n) => original.includes(n));
   let seconds = 0, snowTime = 0, ratio, frame = 0;
-  let pass = null, snow = 1;
+  let pass = null, snow = 1, shadows;
+  // A complete 1px sampler for the other stories. Allocate the light map lazily.
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   const settled = () => pass ? pass.end : seconds >= 7;
   // Cache the final campus once. Only the transparent snow layer keeps drawing.
   const still = document.createElement("canvas");
   const background = still.getContext("2d");
   if (!background) return null;
+  const daylightSky = document.createElement("div");
+  daylightSky.style.cssText = "position:absolute;inset:0;opacity:0";
+  root.insertBefore(daylightSky,canvas);
   root.insertBefore(still, canvas);
   const uniform = (p, n) => gl.getUniformLocation(p, n);
 
   function camera(t) {
     const q = ease((t - 3.45) / 2.52),
       drift = 1 - (1 - clamp(t / 6)) ** 2;
-    const yaw = 0.19 + 0.13 * drift + 0.09 * q,
-      pitch = 0.396 - 0.045 * drift - 0.575 * q + .118 * (pass?.pull ?? 0);
-    const pull = pass?.pull ?? 0;
-    const distance = mix(790 - 55 * drift, 392, q) + 146 * pull;
-    const focus = [mix(89, 0, q) + 38 * pull, mix(113, 150, q) + 39 * pull, mix(-129, 0, q)];
-    const eye = [
+    let yaw = 0.19 + 0.13 * drift + 0.09 * q,
+      pitch = 0.396 - 0.045 * drift - 0.575 * q;
+    const distance = mix(790 - 55 * drift, 392, q);
+    const focus = [mix(89, 0, q), mix(113, 150, q), mix(-129, 0, q)];
+    let eye = [
       focus[0] - Math.sin(yaw) * Math.cos(pitch) * distance,
       focus[1] + Math.sin(pitch) * distance,
       focus[2] + Math.cos(yaw) * Math.cos(pitch) * distance,
     ];
     const aspect = canvas.width / canvas.height;
+    if (pass) {
+      let pose = flight([...eye, yaw, pitch], pass.flight);
+      if (pass.data) pose = mapPose(pose, pass, aspect);
+      if (pass.light) {
+        const panorama = [-120, 166, 525, .34, -.095];
+        const rise = Math.sin(Math.PI*pass.move);
+        pose = panorama.map((v,i)=>mix(pose[i],v,pass.move));
+        pose[1] += 85*rise;
+        pose[4] += .15*rise;
+      }
+      eye = pose.slice(0, 3);
+      yaw = pose[3];
+      pitch = pose[4];
+    }
     const focal = 1.94 * Math.min(1, aspect / 0.43);
     return {
       eye,
@@ -223,11 +267,20 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     const t = Math.min(seconds, 7),
       cam = camera(t),
       { eye, yaw, pitch, focal, aspect } = cam;
-    const v = pass ? months[pass.previous].map((value, i) =>
+    if (pass?.pins && pass.labels) positionPins(pass.pins, cam);
+    const light = pass?.light;
+    const v = light ? light.v.map((c,i)=>mix(months[11][i],c,pass.move)) : pass ? months[pass.previous].map((value, i) =>
       mix(value, months[pass.month][i], pass.blend)) : months[11];
-    snow = v[12];
+    snow = light ? 1-pass.move : v[12];
     const lights = known.map((n) => {
+      if (light && !pass.data) return light.night;
       const j = ids.indexOf(n);
+      if (pass?.data) {
+        const active = pass.reveal.get(String(n)) ?? 0;
+        const glow = pass.target && pass.data.gate.id !== String(n) ? 1 - pass.close : 1;
+        const value = mix(j < 0 ? 0 : 1, active * glow, pass.open);
+        return light ? mix(value, light.night, pass.move) : value;
+      }
       return j < 0
         ? 0
         : ease((t - 1.5 - (j * 1.36) / Math.max(1, ids.length - 1)) / 0.62) *
@@ -237,16 +290,21 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     const css = (a) =>
       "rgb(" + a.map((x) => Math.round(x * 255)).join(",") + ")";
     const mid = v.slice(6, 9).map((x, i) => mix(x, mist[i], 0.35));
-    const line = 29 + 44 * ease((t - 3.45) / 2.52) - 9 * (pass?.pull ?? 0);
+    const tilt = pass ? pitch + .224 : 0;
+    const line = Math.max(8, 29 + 44 * ease((t - 3.45) / 2.52) - 78 * tilt);
+    // Let the sun leave through the side before tilting down into the courtyard.
+    const skyX = 84 + 50 * (pass?.move ?? 0) + 9 * ease(tilt / .39) + 15 * ease((tilt - .45) / .32);
+    daylightSky.style.opacity = pass?.move ?? 0;
+    if (light) daylightSky.style.background = daySky(light,cam);
     root.style.background =
-      "radial-gradient(circle at 84% " +
-      (10 + 26 * ease((t - 3.45) / 2.52) + (pass?.pull ?? 0) * (4 + 5*v[14])) +
+      "radial-gradient(circle at " + skyX + "% " +
+      (10 + 26 * ease((t - 3.45) / 2.52) - 22 * tilt) +
       "%,#fff0c4 0 1.75%,#ffe4a325 1.94%,transparent 10%),linear-gradient(" +
       css(v.slice(6, 9)) +
       " 0%, " +
       css(mid) +
       " " +
-      line * 0.62 +
+      (pass?.data ? Math.min(line * .62, line - 7) : line * .62) +
       "%, " +
       css(v.slice(9, 12)) +
       " " +
@@ -256,7 +314,14 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
       " " +
       (line + 6) +
       "%)";
+    if (light) {
+      shadows ??= makeShadows(gl, program, buf, data.length/7);
+      shadows(light);
+    }
     gl.useProgram(pr);
+    if (light) gl.uniform3fv(uniform(pr,"sunDirection"),light.direction);
+    gl.uniform4f(uniform(pr,"sun"),light?.slope[0] ?? 0,light?.slope[1] ?? 0,
+      light ? light.strength*pass.move : -1, light ? light.gold*pass.move : 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
@@ -316,11 +381,14 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     $("h1").style.transform = "translateY(" + (1 - title) * 18 + "px)";
     const flight = clamp((t - 5.45) / 1.35),
       u = 1 - (1 - flight) ** 2;
-    const flap = Math.sin(seconds * 17) * (1 - ease((flight - 0.66) / 0.34));
-    const x = 1.23 - 0.99 * u,
+    const guide = pass ? ease((pass.flight - .27) / .55) : 0;
+    const clock = pass ? snowTime : seconds;
+    const arc = Math.sin(guide * Math.PI);
+    const flap = Math.sin(clock * 17) * (1 - ease((flight - 0.66) / 0.34) + .55 * arc);
+    const x = 1.23 - 0.99 * u + .53 * guide,
       y =
-        0.87 - 0.128 * Math.sin(u * Math.PI) + 0.006 * Math.sin(seconds * 3.1);
-    owl.style.opacity = flight > 0 ? 1 : 0;
+        0.87 - 0.128 * Math.sin(u * Math.PI) + 0.006 * Math.sin(clock * 3.1) - .055 * arc;
+    owl.style.opacity = !pass?.light && flight > 0 ? 1 - (pass?.open ?? 0) : 0;
     owl.style.transform =
       "translate(" +
       (x * root.clientWidth - owl.clientWidth / 2) +
@@ -338,7 +406,7 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
           (-54 * (1 - ease((flight - 0.67) / 0.33)) + flap * 44) +
           " 26 3)",
       );
-    const flutter = Math.sin(seconds * 8) * (2 + 4 * (1 - u));
+    const flutter = Math.sin(clock * 8) * (2 + 4 * (1 - u));
     tail.setAttribute(
       "d",
       "M-29 8L0 13L31 8L48 " + (15 + flutter) + "L62 " + (8 - flutter),
@@ -383,6 +451,7 @@ void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.9,.96,1.,(1.-smo
     },
     dispose() {
       stopSnow();
+      daylightSky.remove();
       still.remove();
       observer.disconnect();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
