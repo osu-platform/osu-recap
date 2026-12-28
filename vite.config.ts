@@ -1,22 +1,22 @@
-import { defineConfig } from 'vite'
-import path from 'path'
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   base: '/osu-recap/',
   plugins: [
-    // The React and Tailwind plugins are both required for Make, even if
-    // Tailwind is not being actively used – do not remove them
     react(),
-    tailwindcss(),
-  ],
-  server: {
-  },
-  resolve: {
-    alias: {
-      // Alias @ to the src directory
-      '@': path.resolve(__dirname, './src'),
+    {
+      name: 'local-refresh',
+      apply: 'serve',
+      transformIndexHtml(html) {
+        // The development server injects the React refresh preamble and a WebSocket.
+        return html.replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, '');
+      },
     },
+  ],
+  publicDir: false,
+  build: {
+    target: 'es2022',
+    rollupOptions: { output: { manualChunks: { parser: ['cheerio'] } } },
   },
-})
+});

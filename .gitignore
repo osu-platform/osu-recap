@@ -138,3 +138,16 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 **/.DS_Store
+
+# Local recap archive, review pages and research notes
+/src/recap/ui/*
+!/src/recap/ui/StoryPlayer.tsx
+!/src/recap/ui/player.css
+!/src/recap/ui/Artwork.tsx
+!/src/recap/ui/model.ts
+/src/recap/product/Recap.tsx
+/src/recap/product/book.css
+/src/recap/product/demo.*
+/src/recap/platform/check.html
+/src/recap/platform/check.jsx
+/src/recap/core/*.md

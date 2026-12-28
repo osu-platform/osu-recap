@@ -1,0 +1,253 @@
+.ogu-reader,
+.ogu-empty {
+  --ink: #102856;
+  --cream: #fff6dd;
+  --ice: #a9d8ff;
+  background: #081a3a;
+  color: var(--cream);
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+  height: 100vh;
+  height: min(100dvh, var(--recap-height, 100dvh));
+  width: 100%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: var(--recap-top, env(safe-area-inset-top)) var(--recap-right, env(safe-area-inset-right))
+    var(--recap-bottom, env(safe-area-inset-bottom)) var(--recap-left, env(safe-area-inset-left));
+  container-type: size;
+}
+.ogu-reader * {
+  box-sizing: border-box;
+}
+.ogu-page {
+  background: var(--ink);
+  height: 100%;
+  width: min(100cqw, 65cqh);
+  position: relative;
+  container-type: size;
+  user-select: none;
+  -webkit-touch-callout: none;
+  overflow: hidden;
+}
+.ogu-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.ogu-art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ogu-bars {
+  position: absolute;
+  inset: 2.6% 5% auto;
+  display: flex;
+  gap: min(1.3cqw, 1%);
+  pointer-events: none;
+}
+.ogu-bars span {
+  flex: 1;
+  background: #466598;
+  height: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.ogu-bars i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--cream);
+}
+.ogu-reader button,
+.ogu-reader a {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: none;
+  color: var(--ice);
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  border: 0;
+  text-decoration: none;
+  padding: 0 10px;
+  touch-action: manipulation;
+}
+.ogu-reader button:focus-visible,
+.ogu-reader a:focus-visible {
+  outline: 2px solid #ffca62;
+  outline-offset: -3px;
+}
+.ogu-controls {
+  position: absolute;
+  right: 3%;
+  top: 3.3%;
+  display: flex;
+  z-index: 2;
+}
+.ogu-controls button {
+  width: 44px;
+  font-size: 26px;
+}
+.ogu-zones {
+  position: absolute;
+  inset: 4% 0 15%;
+  display: grid;
+  grid-template-columns: 35% 65%;
+  touch-action: none;
+}
+.ogu-zones button {
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ogu-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ogu-reader .ogu-action {
+  position: absolute;
+  width: 87%;
+  left: 6.5%;
+  bottom: 4%;
+  height: 9%;
+  font-size: clamp(14px, 4.4cqw, 20px);
+  flex-direction: column;
+  gap: 4px;
+}
+.ogu-action:not(.ogu-primary):before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(-45deg);
+}
+.ogu-reader .ogu-primary {
+  border-radius: 100px;
+  background: var(--cream);
+  color: var(--ink);
+}
+.ogu-dialog {
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  background: #143266;
+  color: var(--cream);
+  border-radius: 24px 24px 0 0;
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: 92dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ogu-dialog::backdrop {
+  background: #041329ae;
+}
+.ogu-dialog article {
+  padding: 24px 24px calc(16px + var(--recap-bottom, env(safe-area-inset-bottom)));
+}
+.ogu-dialog h2 {
+  color: #ffca62;
+  font:
+    normal 26px Georgia,
+    serif;
+  margin: 0 0 16px;
+}
+.ogu-dialog p {
+  margin: 12px 0;
+}
+.ogu-dialog dl {
+  margin: 12px 0;
+}
+.ogu-dialog dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #42608d;
+}
+.ogu-dialog dd {
+  color: #ffca62;
+  margin: 0;
+  text-align: right;
+}
+.ogu-dialog small {
+  display: block;
+  color: var(--ice);
+  margin: 12px 0;
+}
+.ogu-dialog button,
+.ogu-dialog a {
+  margin: 6px auto;
+  width: 100%;
+}
+.ogu-dialog svg {
+  display: block;
+  margin: auto;
+  width: min(56%, 29dvh);
+}
+@media (max-height: 500px) {
+  .ogu-page {
+    width: min(100cqw, 85cqh);
+  }
+  .ogu-art {
+    inset: 6% 0 8%;
+  }
+  .ogu-reader .ogu-action {
+    bottom: 1%;
+    font-size: 14px;
+  }
+  .ogu-controls {
+    top: 2%;
+  }
+  .ogu-controls button {
+    width: 34px;
+  }
+}
+@media (min-width: 650px) and (min-height: 600px) {
+  .ogu-page {
+    width: min(100cqw, 56.25cqh);
+  }
+  .ogu-dialog {
+    margin: auto;
+    border-radius: 24px;
+  }
+}
+@container (min-aspect-ratio: 3/2) and (max-height: 500px) {
+  .ogu-page:has(.ogu-figure) {
+    width: min(100cqw, 180cqh);
+  }
+  .ogu-page:has(.ogu-figure) .ogu-art {
+    inset: 0;
+  }
+  .ogu-art > svg {
+    overflow: visible;
+  }
+  .ogu-art .ogu-lead {
+    transform: translate(-330px, 12px) scale(1.37);
+  }
+  .ogu-art .ogu-figure {
+    transform: translate(148px, -205px) scale(1.48);
+  }
+  .ogu-art .ogu-note {
+    transform: translate(-330px, -241px) scale(1.37);
+  }
+  .ogu-page:has(.ogu-figure) .ogu-action {
+    left: 6%;
+    width: 46%;
+    bottom: 6%;
+    font-size: clamp(14px, 4.6cqh, 20px);
+  }
+}

@@ -1,0 +1,92 @@
+.opening-player .ogu-page {
+  width: min(100cqw, 75cqh);
+}
+.opening-player .ogu-art {
+  inset: 0;
+}
+.opening {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+.opening img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.opening canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.opening h1 {
+  margin: 0;
+  position: absolute;
+  top: max(calc(3.3cqh + 44px), 7cqh);
+  width: 100%;
+  text-align: center;
+  font:
+    italic bold min(12cqw, 6.6cqh)/1.07 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  opacity: 0;
+  text-shadow: 0 3px 15px #0e24566b;
+}
+.opening strong {
+  color: #ffca62;
+  font:
+    bold min(18cqw, 9.7cqh)/1 Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+.opening svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(33%, 18cqh);
+  overflow: visible;
+  opacity: 0;
+  filter: drop-shadow(0 5px 5px #0c174755);
+}
+.opening aside {
+  position: absolute;
+  left: 5%;
+  top: 4%;
+  font: 14px system-ui;
+}
+.opening-slot, .season-pass { position: absolute; inset: 0; }
+.season-pass {
+  pointer-events: none;
+  color: #fff6dd;
+  text-align: center;
+  font: italic bold min(7.5cqw, 3.8cqh)/1.1 Georgia, serif;
+  text-shadow: 0 2px 10px #07183488;
+}
+.season-month, .season-result {
+  position: absolute;
+  width: 100%;
+  top: max(calc(3.3cqh + 48px), 10cqh);
+}
+.season-month {
+  opacity: var(--month);
+  top: 17cqh;
+  font-size: min(12cqw, 6cqh);
+}
+.season-result { opacity: var(--result); }
+.season-result strong {
+  display:block;
+  color: #ffca62;
+  font: bold min(12cqw, 6.2cqh)/1.35 Georgia, serif;
+  letter-spacing: -.035em;
+}
+.season-result span, .season-result small {
+  display:block;
+  font: 600 min(5.2cqw, 2.7cqh)/1.45 system-ui;
+}
+.season-result small { color:#bfe2ff; opacity:var(--extra); }
+.opening-slot:has([data-static]) + .season-pass {--month:0!important;--result:1!important;--extra:1!important}
+.opening-slot:has([data-static]) .opening h1 {display:none}
+.opening-slot:not(:has(+ .season-pass)) .opening[data-static] h1 {display:block}
+.opening-slot:has([data-static]) + .season-pass .season-result {background:linear-gradient(#102856,#102856ee 75%,transparent);padding-bottom:4cqh}

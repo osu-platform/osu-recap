@@ -1,0 +1,118 @@
+.recap-live {
+  --ink: #102856;
+  max-width: 620px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  padding: max(24px, var(--recap-top, env(safe-area-inset-top))) max(16px, var(--recap-right, env(safe-area-inset-right)))
+    max(56px, var(--recap-bottom, env(safe-area-inset-bottom))) max(16px, var(--recap-left, env(safe-area-inset-left)));
+  font:
+    16px/1.48 system-ui,
+    sans-serif;
+  color: var(--ink);
+}
+.recap-live * {
+  box-sizing: border-box;
+}
+.recap-live header {
+  background: #102856 url('../product/library.svg') right 6% center/32% auto no-repeat;
+  color: #fff6dd;
+  padding: 26px 6%;
+  border-radius: 24px;
+}
+.recap-live header span {
+  font-size: clamp(11px, 3vw, 14px);
+  color: #a9d8ff;
+}
+.recap-live h1 {
+  font:
+    normal clamp(30px, 8vw, 52px)/1.07 Georgia,
+    serif;
+  margin: 12px 0 0;
+  max-width: 64%;
+  letter-spacing: -0.03em;
+}
+.recap-live h2 {
+  margin: 0 0 10px;
+  font:
+    normal 30px Georgia,
+    serif;
+}
+.recap-live section {
+  border-radius: 22px;
+  padding: clamp(16px, 4vw, 25px);
+  background: white;
+  margin: 14px auto;
+}
+.recap-live label,
+.recap-live small {
+  display: block;
+  margin: 10px 0;
+}
+.recap-live small {
+  color: #496083;
+}
+.recap-live input,
+.recap-live button,
+.recap-live select {
+  font: inherit;
+  max-width: 100%;
+}
+.recap-live input:not([type='checkbox']),
+.recap-live select {
+  padding: 10px;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #acbcd1;
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+}
+.recap-live input[type='checkbox'] {
+  accent-color: #19488d;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}
+.recap-live button {
+  border: none;
+  background: #e6ecfa;
+  color: #183369;
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  margin: 4px 5px 4px 0;
+}
+.recap-live button.primary {
+  width: 100%;
+  background: #102856;
+  color: #fff6dd;
+  font-weight: 650;
+  font-size: 18px;
+  padding: 16px;
+}
+.recap-live button:disabled {
+  opacity: 0.55;
+}
+.recap-live #remove {
+  color: #902336;
+  background: #fbe8e9;
+}
+.recap-live #status {
+  font-weight: 600;
+}
+.recap-live summary {
+  cursor: pointer;
+  padding: 9px 0;
+}
+.recap-live img {
+  display: block;
+  width: min(100%, 310px);
+  border-radius: 14px;
+  margin: 14px auto;
+}
+
+.recap-live .question button[aria-pressed='true'] {
+  background: #102856;
+  color: #fff6dd;
+}
