@@ -21,8 +21,10 @@ export function totals(metrics) {
   const full = Math.floor(minutes / 1440);
   return {
     duration: [h && h + " ч", m && m + " мин"].filter(Boolean).join(" ") || "Меньше минуты",
-    days: count(visits.value, "день", "дня", "дней") + " с визитами",
-    full: full ? "Полных суток — " + full : "",
+    days: count(visits.value, "день", "дня", "дней") + " в ОГУ",
+    full: !full ? "" : full === 1 ? "Это целые сутки" :
+      full < 5 ? "Это " + ["", "", "двое", "трое", "четверо"][full] + " полных суток" :
+      plural.select(full) === "many" ? "Это " + full + " полных суток" : "В сутках — " + full,
   };
 }
 
@@ -47,11 +49,34 @@ export function calendar(snapshot) {
 }
 
 export function seasonPass(snapshot) {
-  const result = totals(calculate(snapshot));
+  const visits = new Map();
+  const result = totals(calculate(snapshot, {
+    campusDay: (day, seconds) => visits.set(day, seconds),
+  }));
   if (!result) return null;
-  const { title, sequence } = calendar(snapshot);
-  const travel = sequence.length ? 8800 : 0;
-  return { ...result, title, sequence, travel, durationMs: travel + 4100 };
+  let { title, sequence } = calendar(snapshot);
+  const dates = days(windowOf(snapshot.period));
+  // Enrollment records may start after the first actual visit (e.g. a transfer).
+  // Keep the entire observed interval rather than jumping to a larger total at the end.
+  const monthOf = day => Number(day.slice(5, 7)) - 1;
+  const firstVisit = visits.keys().next().value;
+  if (sequence.length && firstVisit && !sequence.includes(monthOf(firstVisit))) {
+    title = "В ОГУ за год";
+    sequence = [...new Set(dates.filter(day => day >= firstVisit || sequence.includes(monthOf(day))).map(monthOf))];
+  }
+  // One segment per displayed month. Keep empty days so holidays pause the count.
+  const segments = new Map();
+  let seconds = 0;
+  for (const day of dates) {
+    const month = monthOf(day);
+    if (sequence.length && !sequence.includes(month)) continue;
+    const key = sequence.length ? day.slice(0, 7) : "";
+    if (!segments.has(key)) segments.set(key, [seconds]);
+    seconds += visits.get(day) ?? 0;
+    segments.get(key).push(seconds);
+  }
+  const travel = sequence.length ? 8800 : 3400;
+  return { ...result, title, sequence, curve: [...segments.values()], travel, durationMs: travel + 4100 };
 }
 
 const smooth = value => {
@@ -61,14 +86,20 @@ const smooth = value => {
 
 // One clock shared by the camera, labels, light and snow. Index 11 is December.
 export function passFrame(pass, ms) {
-  const { sequence, travel, durationMs } = pass;
+  const { sequence, travel, durationMs, curve } = pass;
   const progress = Math.min(1, Math.max(0, (ms-520) / (travel || 1)));
-  const cursor = progress * sequence.length;
-  const index = Math.min(sequence.length-1, Math.floor(cursor));
+  const cursor = progress * curve.length;
+  const index = Math.min(curve.length-1, Math.floor(cursor));
   const month = sequence[index] ?? 11;
   const local = cursor-index;
+  const values = curve[index];
+  const point = local * (values.length-1);
+  const day = Math.min(values.length-2, Math.floor(point));
+  const elapsed = values[day] + (values[day+1]-values[day]) * (point-day);
   const reveal = smooth((ms-travel-600)/560);
   return {
+    counter: progress === 1 ? pass.duration : Math.floor(elapsed / 3600) + " ч",
+    pulse: Math.sin(reveal * Math.PI),
     month, previous: sequence[index-1] ?? 11,
     blend: smooth(local / .86),
     name: monthNames[month],

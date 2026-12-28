@@ -65,16 +65,15 @@ export function StoryPlayer({
   }, [story?.id, startAmbient, ended, suspended, reduce]);
   const duration =
     story && Number.isFinite(story.durationMs) && story.durationMs > 0 ? story.durationMs : 8000;
+  const finish = () => {
+    if (ended) return;
+    setEnded(true);
+    time.current = duration;
+    setElapsed(duration);
+    if (current === stories.length - 1) onFinish?.();
+  };
   const move = (target: number) => {
-    if (target >= stories.length) {
-      if (!ended) {
-        setEnded(true);
-        time.current = duration;
-        setElapsed(duration);
-        onFinish?.();
-      }
-      return;
-    }
+    if (target >= stories.length) return finish();
     setManual(false);
     setEnded(false);
     setPanel(false);
@@ -83,9 +82,9 @@ export function StoryPlayer({
     setElapsed(0);
     setIndex(Math.max(0, target));
   };
-  const advance = useRef(() => {});
+  const complete = useRef(() => {});
   useEffect(() => {
-    advance.current = () => move(current + 1);
+    complete.current = finish;
   });
   useEffect(() => {
     const visibility = () => {
@@ -111,7 +110,7 @@ export function StoryPlayer({
       time.current = Math.min(duration, time.current + Math.max(0, now - previous));
       previous = now;
       setElapsed(time.current);
-      if (time.current >= duration) advance.current();
+      if (time.current >= duration) complete.current();
       else frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -124,7 +123,7 @@ export function StoryPlayer({
     return () => box.close();
   }, [panel]);
   if (!story) return <div className="ogu-empty">{empty ?? 'Пока нет доступных историй'}</div>;
-  const toggle = () => (ended ? move(0) : setManual((p) => !p));
+  const toggle = () => (ended ? move(current) : setManual((p) => !p));
   const step = (direction: number) => move(current + direction);
   const details = story.action;
   return (
@@ -166,7 +165,7 @@ export function StoryPlayer({
         <div className="ogu-controls">
           <button
             type="button"
-            aria-label={ended ? 'Сначала' : manual ? 'Продолжить' : 'Пауза'}
+            aria-label={ended ? 'Повторить историю' : manual ? 'Продолжить' : 'Пауза'}
             onClick={toggle}
           >
             <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
@@ -234,6 +233,11 @@ export function StoryPlayer({
             />
           ))}
         </div>
+        {ended && current < stories.length - 1 && !details && (
+          <button type="button" className="ogu-next ogu-primary" onClick={() => step(1)}>
+            Дальше →
+          </button>
+        )}
         {details && (
           <button
             type="button"

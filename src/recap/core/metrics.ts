@@ -54,6 +54,7 @@ const numeric = (ms: Mark[]) => ms.flatMap((m) => (m.type === 'five' ? [m.value]
 const dateKey = (a: Of<'achievement'>) =>
   a.date.type === 'day' ? a.date.day : a.date.type === 'event' ? a.date.start : null;
 export type Options = {
+  campusDay?: (day: string, seconds: number) => void;
   publicAchievements?: string[];
   lateSeconds?: number;
   viewedAt?: string;
@@ -220,6 +221,7 @@ export function calculate(s: Snapshot, options: Options = {}) {
   const complete = active.filter((d) => full.has(d.day)),
     times = complete.map((d) => d.time).sort((a, b) => a - b);
   const seconds = sum(active.map((d) => d.time));
+  if (options.campusDay) for (const d of active) options.campusDay(d.day, d.time);
   const edges = of(facts, 'edge')
     .filter(
       (e) =>

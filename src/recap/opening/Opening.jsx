@@ -66,11 +66,12 @@ function Frame({ stage, scene, elapsed, pass }) {
     <div className="opening-slot" ref={slot} />
     {pass && <div className="season-pass" style={{
       "--month": frame.monthOpacity, "--result": frame.reveal, "--extra": frame.extra,
+      "--counter": frame.fade, "--pulse": frame.pulse,
     }}>
       <div className="season-month">{frame.name}</div>
       <div className="season-result">
         <div>{pass.title}</div>
-        <strong>{pass.duration}</strong>
+        <strong>{frame.counter}</strong>
         <span>{pass.days}</span>
         {pass.full && <small>{pass.full}</small>}
       </div>

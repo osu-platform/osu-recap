@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { previewCard } from '../product/stories.ts';
 import { bindHost } from './bridge';
 import { Assignments } from './Assignments';
+import { CampusBackdrop } from './CampusBackdrop';
 import { OpeningView } from './OpeningView.jsx';
 import { sourceCoverage, type Snapshot } from '../core/index.ts';
 import {
@@ -172,49 +173,65 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
   const [data, show] = useState<Snapshot>();
 
   const [opening, showOpening] = useState(false);
+  const [viewed, setViewed] = useState(false);
   const [status, tell] = useState('');
   const [busy, working] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [returning, setReturning] = useState(false);
+  const [savedHere, setSavedHere] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [save, consent] = useState(false);
   const [canSave, offer] = useState(false);
   const [source, choose] = useState<Source | ''>('');
   const serial = useRef(0);
   const form = useRef<HTMLFormElement>(null);
-  const close = React.useCallback(() => showOpening(false), []);
+  const close = React.useCallback(() => {
+    showOpening(false);
+    setViewed(true);
+  }, []);
   useEffect(() => bindHost(host, opening ? close : null, pause), [host, opening, close]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [opening]);
   const active = !!instance.current?.authorized;
+  const welcome = savedHere && !data && !active;
   useEffect(() => {
     let live = true;
     connect(host).then((c) => {
-      if (live) {
-        setClient(c);
-        if (c.kind === 'telegram') void c.fullscreen().catch(() => {});
-      }
+      if (live) setClient(c);
     });
     const session = new RecapSession(() => {
       if (!live) return;
       form.current?.reset();
       consent(false);
       show(undefined);
+      setReturning(false);
+      setViewed(false);
 
       showOpening(false);
       offer(false);
       tell('');
     });
     instance.current = session;
+    const initial = serial.current;
+    void session.hasSaved().then((exists) => {
+      if (live && initial === serial.current && !form.current?.matches(':focus-within') &&
+          !form.current?.querySelector('input:not([type=checkbox]):not(:placeholder-shown)'))
+        setSavedHere(exists);
+    }).catch(() => { /* Private browsing can disable storage. */ });
     return () => {
       live = false;
       serial.current++;
       session.dispose();
     };
   }, [host]);
-  async function run(fn: (s: RecapSession) => Promise<string>) {
+  async function run(fn: (s: RecapSession) => Promise<string>, loading = false) {
     const session = instance.current;
     if (!session) return;
     const id = ++serial.current;
     working(true);
+    setLoading(loading);
+    setFailed(false);
     tell('');
     window.scrollTo(0, 0);
     try {
@@ -222,6 +239,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       if (id === serial.current) tell(msg);
     } catch (e) {
       if (id !== serial.current) return;
+      setFailed(true);
       if (e instanceof Limited)
         tell(
           'ОГУ временно ограничил доступ. Повторите после ' +
@@ -236,7 +254,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
             : 'Не удалось выполнить операцию.',
         );
     } finally {
-      if (id === serial.current) working(false);
+      if (id === serial.current) {
+        working(false);
+        setLoading(false);
+      }
     }
   }
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -253,7 +274,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       const options: Options = {
         save,
         reloadPrevious,
-        sources: source ? [source] : ['study', 'scud'],
+        sources: data && source ? [source] : ['study', 'scud'],
         progress: (key, phase, until) => {
           if (phase === 'retry' && until) {
             tell(titles[key] + ' · повтор в ' + new Date(until).toLocaleTimeString('ru'));
@@ -266,17 +287,12 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       const result = await (credentials ? s.login(credentials, options) : s.refresh(options));
       if (s.data !== result.data) return '';
       show(result.data);
+      setViewed(false);
       consent(save && result.saved);
       const ok = result.coverage.some((c) => ['complete', 'empty', 'partial'].includes(c.status));
       offer(ok && !result.saved);
-      if (
-        ok &&
-        !failed &&
-        !result.storageError &&
-        result.coverage.some((c) => c.request.source === 'scud' && c.status === 'complete') &&
-        result.data.facts.some((f) => f.kind === 'visit')
-      )
-        showOpening(true);
+      setReturning(false);
+      setFailed(!ok || failed || !!result.storageError);
       return (
         (!ok
           ? 'Не удалось обновить разделы. Попробуйте ещё раз.'
@@ -286,24 +302,80 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
               ? 'Хранилище недоступно. Данные только в памяти.'
               : 'Загружено без сохранения.') + (failed ? ' Проверьте фильтры в ЛК.' : '')
       );
+    }, true);
+  }
+  function logout() {
+    void run(async (s) => {
+      s.logout();
+      consent(false);
+      choose('');
+      setSavedHere(await s.hasSaved().catch(() => false));
+      return 'Вы вышли.';
     });
   }
   if (opening && data) return <OpeningView snapshot={data} paused={paused} onClose={close} />;
   return (
-    <main className="recap-live">
-      <header>
-        <span>ОГУ · Студенческий проект</span>
-        <h1>Твой год в ОГУ</h1>
+    <main className="recap-live" data-state={loading ? 'loading' : data ? 'ready' : welcome ? 'welcome' : 'login'} data-paused={paused}>
+      <header className="campus-hero">
+        <CampusBackdrop loading={loading} ready={!!data} paused={paused} />
+        <h1>Твой год в ОГУ <strong>2026</strong></h1>
       </header>
-      <p id="status" role="status">
-        {status}
+      <div className="campus-actions">
+      {loading && (
+        <div className="campus-loading">
+          <h2>Собираем твой год</h2>
+          <div className="campus-lights" aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5, 6].map(i => <i key={i} style={{ animationDelay: i * 0.14 + 's' }} />)}
+          </div>
+        </div>
+      )}
+      {!loading && data && <h2>{returning ? 'С возвращением!' : 'Итоги готовы'}</h2>}
+      <p id="status" role="status" className={failed ? 'alert' : ''}>
+        {status || (loading ? 'Подключаемся к ОГУ…' : '')}
       </p>
+      {loading && <small>Оставь окно открытым, пока мы загружаем данные и возвращаем настройки ЛК.</small>}
+      {loading && <button id="logout" onClick={logout}>Остановить и выйти</button>}
+      <div hidden={loading}>
+      {welcome && (
+        <section>
+          <h2>С возвращением!</h2>
+          <p>На этом устройстве есть сохранённые итоги.</p>
+          <button
+            className="primary"
+            id="restore"
+            disabled={busy}
+            onClick={() =>
+              run(async (s) => {
+                const stored = await s.restore();
+                if (!stored) {
+                  setSavedHere(false);
+                  throw new AccessError('empty');
+                }
+                show(stored);
+                setReturning(true);
+                return 'Итоги на ' + new Date(stored.period.cutoff).toLocaleDateString('ru') + ' · с этого устройства';
+              })
+            }
+          >
+            Открыть мои итоги
+          </button>
+          <button disabled={busy} onClick={() => {setSavedHere(false); tell(''); consent(false);}}>
+            Сменить профиль
+          </button>
+        </section>
+      )}
       {data && (
         <section>
           <Coverage data={data} />
           <button className="primary" id="read" disabled={busy} onClick={() => showOpening(true)}>
-            Смотреть истории
+            {returning || viewed ? 'Смотреть снова' : 'Начать'}
           </button>
+        </section>
+      )}
+      <details className="campus-controls" key={data ? 'settings' : welcome ? 'welcome' : 'login'} open={!data && !welcome}>
+        <summary hidden={!data && !welcome}>Управление данными</summary>
+      {data && (
+        <section>
           <button
             id="recalc"
             disabled={busy}
@@ -347,35 +419,16 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
           )}
         </section>
       )}
-      <section>
-        {!active && !data && (
-          <button
-            id="restore"
-            disabled={busy}
-            onClick={() =>
-              run(async (s) => {
-                const stored = await s.restore();
-                if (!stored) throw new AccessError('empty');
-                show(stored);
-                return 'Открыта локальная копия.';
-              })
-            }
-          >
-            Открыть сохранённое
-          </button>
-        )}
+      {!welcome && <section>
         <form ref={form} onSubmit={submit} method="post">
           {!active && (
             <>
               {data && <h2>Обновить из ЛК</h2>}
-              <p>
-                Каждый запрос отправляет логин и пароль прямо на www.osu.ru. Они остаются в памяти
-                вкладки до выхода или закрытия.
-              </p>
               <label>
-                Логин ОГУ
+                <span className="visually-hidden">Логин ОГУ</span>
                 <input
                   id="login"
+                  placeholder="Логин от ЛК ОГУ"
                   autoComplete="username"
                   required
                   autoCapitalize="off"
@@ -384,9 +437,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
                 />
               </label>
               <label>
-                Пароль
+                <span className="visually-hidden">Пароль</span>
                 <input
                   id="password"
+                  placeholder="Пароль"
                   type="password"
                   autoComplete="current-password"
                   required
@@ -395,8 +449,18 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
               </label>
             </>
           )}
-          <details>
-            <summary>Разделы ЛК</summary>
+          <label className="consent">
+            <input id="save" type="checkbox" checked={save} disabled={busy}
+              onChange={(e) => consent(e.target.checked)} />
+            Сохранить итоги на 30 дней
+          </label>
+          {save && <small>Группа, проходы и загруженные оценки будут доступны всем, кто использует этот профиль браузера.</small>}
+          <button className="primary" type="submit" id="submit" disabled={busy}>
+            {active ? 'Обновить из ЛК' : 'Войти и собрать итоги'}
+          </button>
+          {!active && <small>Данные для входа передаются напрямую в ОГУ. Пароль остаётся только в памяти вкладки до выхода.</small>}
+          {data && <details>
+            <summary>Настройки загрузки</summary>
             <label>
               Что загрузить
               <select
@@ -415,55 +479,29 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
                   ))}
               </select>
             </label>
-          </details>
           <small>
             Загрузка может временно изменить фильтры ЛК. Не закрывайте страницу до окончания.
           </small>
-          <label>
-            <input
-              id="save"
-              type="checkbox"
-              checked={save}
-              disabled={busy}
-              onChange={(e) => consent(e.target.checked)}
-            />{' '}
-            Хранить итоги, включая группу, проходы и загруженные оценки, 30 дней. Любой пользователь
-            этого профиля браузера сможет открыть итоги.
-          </label>
-          <button className="primary" type="submit" id="submit" disabled={busy}>
-            {busy ? 'Загрузка…' : active ? 'Обновить из ЛК' : 'Войти и загрузить'}
-          </button>
+          </details>}
         </form>
-
-        <button
-          id="logout"
-          hidden={!busy && !active && !data}
-          onClick={() =>
-            run(async (s) => {
-              s.logout();
+      </section>}
+      {!loading && (active || data) && <button id="logout" onClick={logout}>Выйти</button>}
+      {(welcome || data) && (
+        <button id="remove" disabled={busy} onClick={() => {
+          if (confirm('Удалить локальную копию итогов?'))
+            void run(async (s) => {
+              await s.remove();
+              setSavedHere(false);
               consent(false);
-              return 'Вы вышли. Если вы сохраняли итоги, копия осталась на устройстве.';
-            })
-          }
-        >
-          {busy ? 'Остановить и выйти' : 'Выйти'}
-        </button>
-        <button
-          id="remove"
-          disabled={busy}
-          onClick={() => {
-            if (confirm('Удалить локальную копию итогов?'))
-              void run(async (s) => {
-                await s.remove();
-                consent(false);
-                return 'Локальные данные удалены.';
-              });
-          }}
-        >
+              return 'Локальные данные удалены.';
+            });
+        }}>
           Удалить с устройства
         </button>
-      </section>
-      <div id="output">
+      )}
+      </details>
+      </div>
+      <div id="output" hidden={!viewed || loading}>
         {data && (
           <div hidden={busy}>
             <Assignments
@@ -479,7 +517,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
             />
           </div>
         )}
-        {data && !busy && (
+        {viewed && data && !busy && (
           <>
             <section>
               <button
@@ -518,6 +556,8 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
             )}
           </>
         )}
+      </div>
+      {!loading && <footer>Студенческий проект</footer>}
       </div>
     </main>
   );

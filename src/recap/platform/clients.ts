@@ -10,6 +10,7 @@ type Controls = {
 };
 type Insets = Partial<Record<'top' | 'bottom' | 'left' | 'right', number>>;
 type Telegram = Controls & {
+  platform?: string;
   safeAreaInset?: Insets;
   contentSafeAreaInset?: Insets;
   viewportStableHeight?: number;
@@ -60,7 +61,6 @@ export async function connect(host: Host = { kind: 'browser' }) {
     if (host.kind === 'max') host.sdk.ready?.();
     if (host.kind === 'telegram') {
       host.sdk.ready();
-      host.sdk.expand();
     }
     if (host.kind === 'vk') {
       const sdk = host.sdk;
@@ -82,6 +82,14 @@ export async function connect(host: Host = { kind: 'browser' }) {
       return false;
     }
   };
+  if (tg && ['android', 'android_x', 'ios'].includes(tg.platform ?? '')) {
+    try {
+      tg.expand();
+      if (!tg.isFullscreen && supports('8.0')) tg.requestFullscreen?.();
+    } catch {
+      // Unsupported native controls must not break sign-in or use browser fullscreen.
+    }
+  }
   return {
     kind: host.kind,
     story: vkStory ? 'base64' : supports('7.8') && tg?.shareToStory ? 'https' : null,

@@ -35,3 +35,41 @@ test('the campus result only uses available time and finishes at the last frame'
   assert.equal(passFrame(pass, pass.durationMs).reveal, 1);
   assert.equal(passFrame(pass, pass.durationMs).end, true);
 });
+
+test('counter follows actual daily visits, pauses for summer and ends with the exact total', () => {
+  const snap = sample();
+  const pass = seasonPass(snap);
+  const at = (month) => passFrame(pass, 520 + month * pass.travel / 12);
+  assert.equal(at(0).counter, '0 ч');
+  assert.equal(at(6).counter, '586 ч');
+  assert.equal(at(7.9).counter, at(6).counter);
+  assert.equal(at(8.5).counter, '590 ч');
+  assert.equal(at(12).counter, '600 ч');
+  assert.equal(at(12).counter, pass.duration);
+  snap.facts.find(f => f.kind === 'membership').from = '2026-09-01';
+  const transfer = seasonPass(snap);
+  assert.equal(transfer.sequence[0], 0);
+  assert.equal(transfer.curve.at(-1).at(-1), 600 * 3600);
+  snap.facts.push({kind: 'order', issues: [], program: 'p', action: 'admit', effective: '2026-09-01'});
+  const fall = seasonPass(snap);
+  assert.deepEqual(fall.sequence, [8, 9, 10, 11]);
+  assert.equal(passFrame(fall, 520).counter, '0 ч');
+  assert.equal(passFrame(fall, 520 + fall.travel / 4).counter, '4 ч');
+  assert.equal(passFrame(fall, fall.durationMs).counter, '14 ч');
+});
+
+test('only mobile Telegram automatically expands and requests native fullscreen', async () => {
+  for (const platform of ['android', 'android_x', 'ios', 'tdesktop', 'macos', 'web', undefined]) {
+    const calls = [];
+    await connect({
+      kind: 'telegram',
+      sdk: {
+        platform, ready() {}, isVersionAtLeast: () => true,
+        expand: () => calls.push('expand'),
+        requestFullscreen: () => calls.push('fullscreen'),
+      },
+    });
+    assert.deepEqual(calls, ['android', 'android_x', 'ios'].includes(platform)
+      ? ['expand', 'fullscreen'] : []);
+  }
+});

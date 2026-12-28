@@ -1,3 +1,10 @@
+.ogu-reader .ogu-next {
+  position: absolute;
+  right: 5%;
+  bottom: 4%;
+  padding: 0 16px;
+  font-size: clamp(14px, 4cqw, 16px);
+}
 .opening-player .ogu-page {
   width: min(100cqw, 75cqh);
 }
@@ -71,12 +78,14 @@
 }
 .season-month {
   opacity: var(--month);
-  top: 17cqh;
-  font-size: min(12cqw, 6cqh);
+  font-size: min(7.5cqw, 3.8cqh);
 }
-.season-result { opacity: var(--result); }
+.season-result > div, .season-result span { opacity: var(--result); }
 .season-result strong {
   display:block;
+  opacity: var(--counter);
+  transform:scale(calc(1 + .085 * var(--pulse)));
+  font-variant-numeric:tabular-nums;
   color: #ffca62;
   font: bold min(12cqw, 6.2cqh)/1.35 Georgia, serif;
   letter-spacing: -.035em;
@@ -86,7 +95,8 @@
   font: 600 min(5.2cqw, 2.7cqh)/1.45 system-ui;
 }
 .season-result small { color:#bfe2ff; opacity:var(--extra); }
-.opening-slot:has([data-static]) + .season-pass {--month:0!important;--result:1!important;--extra:1!important}
+.opening-slot:has([data-static]) + .season-pass {--month:0!important}
+.opening-slot:has([data-static]) + .season-pass .season-result > div {opacity:1}
 .opening-slot:has([data-static]) .opening h1 {display:none}
 .opening-slot:not(:has(+ .season-pass)) .opening[data-static] h1 {display:block}
 .opening-slot:has([data-static]) + .season-pass .season-result {background:linear-gradient(#102856,#102856ee 75%,transparent);padding-bottom:4cqh}

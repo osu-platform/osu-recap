@@ -137,6 +137,12 @@ export class RecapSession {
   get authorized() {
     return !!this.#credentials;
   }
+  async hasSaved() {
+    // The transaction already removes expired records. Do not start a
+    // session or expose a student's identity until they choose to open it.
+    const state = await transaction((s) => s);
+    return !!state.record;
+  }
   get data() {
     if (this.#current && this.#current.expires <= Date.now()) this.logout(false);
     return this.#current?.data;
