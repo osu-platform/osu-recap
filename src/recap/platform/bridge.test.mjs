@@ -58,6 +58,27 @@ test('counter follows actual daily visits, pauses for summer and ends with the e
   assert.equal(passFrame(fall, fall.durationMs).counter, '14 ч');
 });
 
+test('missing or uncertain enrollment never freezes the year in December', () => {
+  for (const mode of ['missing', 'uncertain', 'transfer']) {
+    const snapshot = sample();
+    const member = snapshot.facts.find(f => f.kind === 'membership');
+    if (mode === 'missing') snapshot.facts = snapshot.facts.filter(f => f !== member);
+    if (mode === 'uncertain') member.certainty = 'unknown';
+    if (mode === 'transfer') {
+      member.from = '2026-09-01';
+      snapshot.facts.push({kind:'order', action:'move', effective:member.from, program:'p', issues:[]});
+    }
+    const pass = seasonPass(snapshot);
+    assert.deepEqual(pass.sequence, Array.from({length:12}, (_, i) => i));
+    for (const month of [0, 3, 6, 9, 11]) {
+      const frame = passFrame(pass, 520 + (month + 0.9) * pass.travel / 12);
+      assert.equal(frame.month, month);
+      assert.equal(frame.blend, 1);
+    }
+    assert.equal(pass.curve.at(-1).at(-1), 600 * 3600);
+  }
+});
+
 test('only mobile Telegram automatically expands and requests native fullscreen', async () => {
   for (const platform of ['android', 'android_x', 'ios', 'tdesktop', 'macos', 'web', undefined]) {
     const calls = [];

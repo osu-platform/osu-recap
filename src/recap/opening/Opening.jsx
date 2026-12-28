@@ -6,11 +6,17 @@ import { Owl } from "../ui/Artwork";
 import { openingData } from "../product/index.ts";
 import { mountScene } from "./scene";
 import winter from "./winter.webp";
+import snow from "./snow.webp";
+import thaw from "./thaw.webp";
+import spring from "./spring.webp";
+import summer from "./summer.webp";
+import autumn from "./autumn.webp";
 import "./opening.css";
 
-function Campus({ profile, demo, scene, stage }) {
+const backgrounds = [snow, snow, thaw, spring, spring, summer, summer, summer, autumn, autumn, thaw, snow];
+
+function Campus({ profile, demo, scene, stage, fallback, setFallback }) {
   const view = useRef(null);
-  const [fallback, setFallback] = useState(false);
 
   useLayoutEffect(() => {
     if (fallback) return;
@@ -49,7 +55,7 @@ function Campus({ profile, demo, scene, stage }) {
 
 // StoryPlayer keys its art by story ID. Move the portal host, keeping the
 // actual canvas, its context and the cached winter frame attached to Campus.
-function Frame({ stage, scene, elapsed, pass }) {
+function Frame({ stage, scene, elapsed, pass, fallback }) {
   const slot = useRef(null);
   const frame = pass ? passFrame(pass, elapsed) : null;
   useLayoutEffect(() => {
@@ -68,6 +74,15 @@ function Frame({ stage, scene, elapsed, pass }) {
       "--month": frame.monthOpacity, "--result": frame.reveal, "--extra": frame.extra,
       "--counter": frame.fade, "--pulse": frame.pulse,
     }}>
+      {fallback && <div className="season-stills" aria-hidden="true">
+        {[snow, thaw, spring, summer, autumn].map(src => (
+          <img key={src} src={src} alt="" style={{
+            zIndex: src === backgrounds[frame.previous] ? 1 : 2,
+            opacity: src === backgrounds[frame.previous] ? 1 :
+              src === backgrounds[frame.month] ? frame.blend : 0,
+          }} />
+        ))}
+      </div>}
       <div className="season-month">{frame.name}</div>
       <div className="season-result">
         <div>{pass.title}</div>
@@ -81,6 +96,7 @@ function Frame({ stage, scene, elapsed, pass }) {
 
 export function Opening({ snapshot, demo, onClose, paused = false, withTime = true }) {
   const scene = useRef(null);
+  const [fallback, setFallback] = useState(false);
   const [stage] = useState(() => ({host: document.createElement("div"), time: 0, frame: null}));
   const profile = useMemo(() => openingData(snapshot), [snapshot]);
   const stories = useMemo(() => {
@@ -98,12 +114,12 @@ export function Opening({ snapshot, demo, onClose, paused = false, withTime = tr
       title: [pass.title, pass.duration, pass.days, pass.full].filter(Boolean).join(" · "),
       durationMs: pass.durationMs,
       startAmbient: ambient,
-      scene: (elapsed) => <Frame stage={stage} scene={scene} elapsed={elapsed} pass={pass} />,
+      scene: (elapsed) => <Frame stage={stage} scene={scene} elapsed={elapsed} pass={pass} fallback={fallback} />,
     });
     return pages;
-  }, [snapshot, withTime, stage, profile]);
+  }, [snapshot, withTime, stage, profile, fallback]);
   return <>
-    <Campus profile={profile} demo={demo} scene={scene} stage={stage} />
+    <Campus profile={profile} demo={demo} scene={scene} stage={stage} fallback={fallback} setFallback={setFallback} />
     <StoryPlayer paused={paused} className="opening-player" stories={stories} onClose={onClose} />
   </>;
 }

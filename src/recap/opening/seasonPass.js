@@ -28,24 +28,25 @@ export function totals(metrics) {
   };
 }
 
-export function calendar(snapshot) {
+export function calendar(snapshot, firstVisit) {
   const { facts, scope, period } = snapshot;
   const selected = (f) => !scope.program || f.program === scope.program;
   const history = of(facts, "membership").filter(selected);
-  const neutral = { title: "В ОГУ за год", sequence: [] };
-  if (!history.length || history.some(m => m.certainty !== "confirmed" || !m.from || m.active === "unknown")) return neutral;
-  const active = history.filter(m => m.active === "yes").sort((a,b) => a.from.localeCompare(b.from));
-  const first = active[0]?.from;
-  if (!first) return neutral;
+  // The seasons follow the reporting period even if enrollment records are missing.
+  // Only shorten it when there is evidence of a later start and no earlier visit.
+  const range = windowOf(period);
   const orders = of(facts, "order").filter(selected);
-  const admission = orders.some(o => o.action === "admit" && o.effective === first);
-  const started = first > period.bounds.from;
-  // A transfer alone cannot establish the date of entry into the university.
-  if (started && !admission && orders.some(o => o.action !== "other")) return neutral;
-  const dates = days(windowOf(period)).filter(day => active.some(m =>
-    day >= m.from && (!m.until || day < m.until)));
-  const sequence = [...new Set(dates.map(d => d.slice(0,7)))].map(d => Number(d.slice(5))-1);
-  return { title: started && sequence.length ? "С начала учёбы" : neutral.title, sequence };
+  const admission = orders.filter(o => o.action === "admit" && o.effective)
+    .map(o => o.effective).sort()[0];
+  const first = history.filter(m => m.active === "yes" && m.from && m.certainty === "confirmed")
+    .map(m => m.from).sort()[0];
+  const start = admission ?? (orders.every(o => o.action === "other") &&
+    history.every(m => m.certainty === "confirmed" && m.from && m.active !== "unknown") ? first : null);
+  const started = start && start > range.from && start < range.until &&
+    (!firstVisit || firstVisit >= start) && (!first || first >= start);
+  const dates = days(started ? { ...range, from: start } : range);
+  const sequence = [...new Set(dates.map(d => Number(d.slice(5,7)) - 1))];
+  return { title: started ? "С начала учёбы" : "В ОГУ за год", sequence, dates };
 }
 
 export function seasonPass(snapshot) {
@@ -54,28 +55,17 @@ export function seasonPass(snapshot) {
     campusDay: (day, seconds) => visits.set(day, seconds),
   }));
   if (!result) return null;
-  let { title, sequence } = calendar(snapshot);
-  const dates = days(windowOf(snapshot.period));
-  // Enrollment records may start after the first actual visit (e.g. a transfer).
-  // Keep the entire observed interval rather than jumping to a larger total at the end.
-  const monthOf = day => Number(day.slice(5, 7)) - 1;
-  const firstVisit = visits.keys().next().value;
-  if (sequence.length && firstVisit && !sequence.includes(monthOf(firstVisit))) {
-    title = "В ОГУ за год";
-    sequence = [...new Set(dates.filter(day => day >= firstVisit || sequence.includes(monthOf(day))).map(monthOf))];
-  }
+  const { title, sequence, dates } = calendar(snapshot, visits.keys().next().value);
   // One segment per displayed month. Keep empty days so holidays pause the count.
   const segments = new Map();
   let seconds = 0;
   for (const day of dates) {
-    const month = monthOf(day);
-    if (sequence.length && !sequence.includes(month)) continue;
-    const key = sequence.length ? day.slice(0, 7) : "";
+    const key = day.slice(0, 7);
     if (!segments.has(key)) segments.set(key, [seconds]);
     seconds += visits.get(day) ?? 0;
     segments.get(key).push(seconds);
   }
-  const travel = sequence.length ? 8800 : 3400;
+  const travel = 8800;
   return { ...result, title, sequence, curve: [...segments.values()], travel, durationMs: travel + 4100 };
 }
 
@@ -90,7 +80,7 @@ export function passFrame(pass, ms) {
   const progress = Math.min(1, Math.max(0, (ms-520) / (travel || 1)));
   const cursor = progress * curve.length;
   const index = Math.min(curve.length-1, Math.floor(cursor));
-  const month = sequence[index] ?? 11;
+  const month = sequence[index];
   const local = cursor-index;
   const values = curve[index];
   const point = local * (values.length-1);
@@ -103,9 +93,9 @@ export function passFrame(pass, ms) {
     month, previous: sequence[index-1] ?? 11,
     blend: smooth(local / .86),
     name: monthNames[month],
-    monthOpacity: sequence.length ? smooth((ms-490)/360) * (1-smooth((ms-travel-250)/340)) : 0,
+    monthOpacity: smooth((ms-490)/360) * (1-smooth((ms-travel-250)/340)),
     fade: smooth(ms/490),
-    pull: smooth(ms/(travel ? 3250 : 960)),
+    pull: smooth(ms/3250),
     reveal,
     extra: smooth((ms-travel-1380)/510),
     end: ms >= durationMs,
