@@ -33,12 +33,12 @@ test("no transfer on preview or without approved build origin and SDK", () => {
   assert.equal(requests.length, 0);
 });
 
-test("one raw PNG per action and only the validated link reaches Telegram", async () => {
+test("one raw PNG for both actions and only the validated link reaches Telegram", async () => {
   const { actions, requests, calls } = setup();
   const { signal } = new AbortController();
   await actions.story(signal);
   await actions.download(signal);
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 1);
   for (const [endpoint, init] of requests) {
     assert.equal(endpoint, origin + "/v1/images");
     assert.equal(init.body, png);
@@ -49,6 +49,23 @@ test("one raw PNG per action and only the validated link reaches Telegram", asyn
     });
   }
   assert.deepEqual(calls, [[url, { text: "@OSUrecapBot" }], [{ url, file_name: "ogu-recap.png" }]]);
+});
+
+test("ignore parallel taps and renew before expiry, isolated to one export", async t => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const { host, actions, requests, calls, response } = setup();
+  const { signal } = new AbortController();
+  await Promise.all([actions.story(signal), actions.story(signal)]);
+  assert.equal(calls.length, 1);
+  await actions.download(signal);
+  assert.equal(requests.length, 1);
+  now += 271000;
+  response.expiresAt = new Date(now + 300000).toISOString();
+  await actions.download(signal);
+  assert.equal(requests.length, 2);
+  await telegramExport(png, host, origin).story(signal);
+  assert.equal(requests.length, 3);
 });
 
 test("foreign, stale, malformed and redirected responses never reach Telegram", async () => {
@@ -65,6 +82,22 @@ test("foreign, stale, malformed and redirected responses never reach Telegram", 
   host.fetch = async () => ({ ok: true, redirected: true });
   await assert.rejects(actions.download(signal));
   assert.deepEqual(calls, []);
+});
+
+test("returning to a cancelled variant can retry before stale fetch finishes", async () => {
+  const { host, actions, calls, response } = setup();
+  const first = new AbortController();
+  const fetch = host.fetch;
+  let finish;
+  host.fetch = () => new Promise(resolve => { finish = resolve; });
+  const stale = actions.story(first.signal);
+  first.abort();
+  host.fetch = fetch;
+  await actions.download(new AbortController().signal);
+  assert.equal(calls.length, 1);
+  finish({ ok: true, json: async () => response });
+  await stale;
+  assert.equal(calls.length, 1);
 });
 
 test("abort before upload or during JSON decoding discards stale choices", async () => {

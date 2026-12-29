@@ -63,18 +63,23 @@ export function drawFinale(ctx, width, height, summary, time, exporting = false)
   ctx.restore();
 }
 
-export async function renderFinale(_year, summary) {
-  const campus = new Image();
-  campus.src = winter;
-  await campus.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1920;
-  const ctx = canvas.getContext("2d");
+// Only the public background is shared across panels. No user pixels here.
+let background;
+export function winterBackground() {
+  if (!background) {
+    const campus = new Image();
+    campus.src = winter;
+    background = campus.decode().then(() => campus).catch(error => {
+      background = undefined;
+      throw error;
+    });
+  }
+  return background;
+}
+
+export function renderFinale(ctx, campus, _year, summary) {
   const scale = Math.max(1080/campus.width, 1920/campus.height);
   const w = campus.width*scale, h = campus.height*scale;
   ctx.drawImage(campus, (1080-w)/2, (1920-h)/2, w, h);
   drawFinale(ctx, 1080, 1920, summary, 4500, true);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG")), "image/png"));
 }

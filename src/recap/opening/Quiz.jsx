@@ -147,9 +147,6 @@ function Quiz({data,time}) {
   const view = useRef(null);
   const ms = useReveal(time,data.canGuess ? choice?.time ?? null : 0,view);
   useLayoutEffect(() => {
-    if (choice) view.current?.dispatchEvent(new CustomEvent("ogu-quiz-reveal", { bubbles: true, detail: ms }));
-  }, [choice, ms]);
-  useLayoutEffect(() => {
     const el = view.current;
     const measure = () => el.classList.toggle("quiz-scroll",el.scrollHeight > el.clientHeight);
     const observer = new ResizeObserver(measure);

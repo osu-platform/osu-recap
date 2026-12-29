@@ -54,8 +54,11 @@ export function telegramExport(blob, host = window, origin = configuredOrigin) {
   const download = supports("downloadFile", "8.0");
   if (!story && !download) return null;
 
-  async function send(signal, open) {
+  // This closure belongs to one exact PNG in one open dialog.
+  let link, sending;
+  async function upload(signal) {
     if (signal.aborted) return;
+    const started = Date.now();
     const response = await host.fetch(origin + "/v1/images", {
       method: "POST", headers: { "Content-Type": "image/png" }, body: blob,
       credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
@@ -70,7 +73,19 @@ export function telegramExport(blob, host = window, origin = configuredOrigin) {
         typeof expiresAt !== "string" || !(Date.parse(expiresAt) > Date.now())) {
       throw new Error("Invalid image link");
     }
-    return open(url);
+    link = { url, until: Math.min(Date.parse(expiresAt), started + 300000) - 30000 };
+    return url;
+  }
+
+  async function send(signal, open) {
+    if (signal.aborted || (sending && !sending.aborted)) return;
+    sending = signal;
+    try {
+      const url = link && Date.now() < link.until ? link.url : await upload(signal);
+      if (url && !signal.aborted) return await open(url);
+    } finally {
+      if (sending === signal) sending = undefined;
+    }
   }
   return {
     story: story ? signal => send(signal, url => sdk.shareToStory(url, { text: "@OSUrecapBot" })) : null,

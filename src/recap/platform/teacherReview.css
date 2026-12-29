@@ -27,27 +27,39 @@
 .teacher-review-sheet legend {padding:0;font-weight:650}
 .teacher-review-sheet small {display:block;margin:3px 0 8px}
 .recap-live .teacher-review-sheet fieldset button {
-  display:flex;
-  align-items:center;
-  gap:10px;
-  width:100%;
-  margin-top:5px;
-  text-align:left;
-  color:var(--snow);
-  border:1px solid #b6d6fb42;
-  padding:10px 14px;
-  font-size:16px;
+  display: flex;
+  width: 100%;
+  margin-top: 5px;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  color: var(--snow);
+  font-size: 16px;
+  clip-path: var(--voxel-edge);
+  border: 0;
+  border-radius: 0;
+  background: #15345f;
+  box-shadow:
+    inset 0 2px #305381,
+    inset 0 -3px #081938;
+  padding: 13px 15px;
 }
-.teacher-review-sheet fieldset button::before {
-  content:"";
-  flex:none;
-  width:14px;
-  height:14px;
-  border:1px solid var(--ice);
-  border-radius:50%;
+.recap-live .teacher-review-sheet fieldset button[aria-pressed="true"] {
+  color: #ffdb87;
+  background: #244373;
+  box-shadow:
+    inset 4px 0 #ffce68,
+    inset 0 2px #456797,
+    inset 0 -3px #081938;
 }
-.teacher-review-sheet fieldset button[aria-pressed=true]::before {
-  background:var(--gold);
-  box-shadow:inset 0 0 0 3px #284e82;
-  border-color:var(--gold);
+.recap-live .teacher-review-sheet fieldset button[aria-pressed="true"]:before {
+  background: #ffce68;
+  box-shadow:
+    inset 0 0 0 2px #ffce68,
+    inset 0 0 0 6px #193456;
+}
+
+.teacher-review-sheet fieldset button::before { content: ""; }
+@media (forced-colors: active) {
+  .teacher-review-sheet fieldset button[aria-pressed="true"]::before { content: "✓"; }
 }

@@ -1,12 +1,18 @@
 import { defineConfig, loadEnv } from 'vite';
 import { httpsOrigin } from './services/recap-images/origin.mjs';
 import react from '@vitejs/plugin-react';
+import { gateway } from './src/recap/platform/eventTransport.ts';
 
-export default defineConfig(({ mode }) => {
-  const raw = loadEnv(mode, process.cwd(), 'VITE_RECAP_IMAGE_ORIGIN').VITE_RECAP_IMAGE_ORIGIN;
-  const origin = raw ? httpsOrigin(raw) : '';
+export default defineConfig(({ mode, command }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_RECAP_');
+  const origin = env.VITE_RECAP_IMAGE_ORIGIN ? httpsOrigin(env.VITE_RECAP_IMAGE_ORIGIN) : '';
+  const events = command === 'build' && mode === 'production' && env.VITE_RECAP_EVENTS_URL === gateway
+    ? gateway : '';
   return {
-    define: { __RECAP_IMAGE_ORIGIN__: JSON.stringify(origin) },
+    define: {
+      __RECAP_IMAGE_ORIGIN__: JSON.stringify(origin),
+      __RECAP_EVENTS_URL__: JSON.stringify(events),
+    },
     base: '/osu-recap/',
     plugins: [
       react(),
@@ -14,10 +20,11 @@ export default defineConfig(({ mode }) => {
         name: 'recap-image-csp',
         apply: 'build',
         transformIndexHtml(html) {
-          if (!origin || origin === 'https://www.osu.ru') return html;
+          const extra = [origin, events].filter(value => value && value !== 'https://www.osu.ru');
+          if (!extra.length) return html;
           const directive = 'connect-src https://www.osu.ru;';
           if (!html.includes(directive)) throw new Error('Missing recap connect-src');
-          return html.replace(directive, 'connect-src https://www.osu.ru ' + origin + ';');
+          return html.replace(directive, 'connect-src https://www.osu.ru ' + extra.join(' ') + ';');
         },
       },
       {

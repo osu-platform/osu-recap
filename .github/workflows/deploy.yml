@@ -34,6 +34,7 @@ jobs:
       - name: Build
         env:
           VITE_RECAP_IMAGE_ORIGIN: https://osu-recap-tmp.davg-team.ru
+          VITE_RECAP_EVENTS_URL: https://d5dmtvkodkq0ehu6jko7.pzzsjmlr.apigw.yandexcloud.net/events
         run: npm run build
 
       - name: Upload artifact

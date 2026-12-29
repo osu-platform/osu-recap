@@ -149,7 +149,6 @@ export function rhythmStory(snapshot) {
     id:"rhythm", title:["Твой ритм",...rings.map(r=>r.label+" "+r.clock),
       data.fact && data.fact.label+" — "+data.fact.amount].filter(Boolean).join(". "),
     durationMs:10000,
-    soundData: { count: rings.length },
     scene:elapsed=><Rhythm {...{elapsed,rings,snow}} fact={data.fact}/>,
     startAmbient() {
       const el = snow.current;

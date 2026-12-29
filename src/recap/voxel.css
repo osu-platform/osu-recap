@@ -1,0 +1,156 @@
+/* Stepped silhouette and glyphs shared by the player, export and account screens. */
+.ogu-reader,
+.recap-live {
+  --voxel-edge: polygon(
+    0 8px,
+    4px 8px,
+    4px 4px,
+    8px 4px,
+    8px 0,
+    calc(100% - 8px) 0,
+    calc(100% - 8px) 4px,
+    calc(100% - 4px) 4px,
+    calc(100% - 4px) 8px,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 4px) calc(100% - 8px),
+    calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 8px) calc(100% - 4px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 4px),
+    4px calc(100% - 4px),
+    4px calc(100% - 8px),
+    0 calc(100% - 8px)
+  );
+  --voxel-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 8h4V6h4V4h4V2h4V0h4v4h-2v4h-2v4h-2v4h-2v4h-2v-4H8v-4h2v-2h2V8h2V6h-2v2h-2v2H8v2H4v-2H0z'/%3E%3C/svg%3E");
+  --voxel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 8h12V6H9V3h4v2h3v3h3v4h-3v3h-3v2H9v-3h3v-2H0z'/%3E%3C/svg%3E");
+}
+.ogu-reader .ogu-controls button,
+.ogu-reader .ogu-share-actions :is(button, a),
+.recap-live button.primary,
+.recap-live .campus-controls > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: none;
+  border-radius: 0;
+  clip-path: var(--voxel-edge);
+  background: #173d70;
+  color: #fff6dd;
+  box-shadow:
+    inset 0 3px #79acd4,
+    inset 0 -5px #081635;
+  font: 700 clamp(14px, 4vw, 16px)/1.2 system-ui;
+  padding: 9px 5px 13px;
+}
+.ogu-reader .ogu-controls button:last-child,
+.ogu-reader .ogu-share-actions .ogu-share-primary,
+.recap-live button.primary {
+  background: #ffcf69;
+  color: #091e44;
+  box-shadow:
+    inset 0 3px #ffecab,
+    inset 0 -5px #bb792d;
+}
+.recap-live .campus-controls > summary {
+  justify-content: space-between;
+  padding: 14px 18px 17px;
+}
+.voxel-next,
+.voxel-send,
+.ogu-share-actions :is(button, a)::before,
+.recap-live button.primary::after {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex: none;
+  background: currentColor;
+  mask: var(--voxel-send) center / contain no-repeat;
+}
+.voxel-next,
+.recap-live button.primary::after {
+  mask-image: var(--voxel-arrow);
+}
+.ogu-share-actions [data-download]::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M7 0h4v7h3v2h-2v2h-2v2H8v-2H6V9H4V7h3zM0 12h3v3h12v-3h3v6H0z'/%3E%3C/svg%3E");
+}
+@media (forced-colors: none) {
+  :is(.ogu-share fieldset, .recap-live) input[type="checkbox"],
+  .recap-live .teacher-review-sheet fieldset button:before {
+    appearance: none;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    flex: none;
+    border: 0;
+    border-radius: 0;
+    background: #102e58;
+    box-shadow:
+      inset 0 0 0 2px #84acd5,
+      inset 0 5px #0a1a39;
+    width: 21px;
+    height: 21px;
+    clip-path: polygon(
+      3px 0,
+      18px 0,
+      18px 3px,
+      21px 3px,
+      21px 18px,
+      18px 18px,
+      18px 21px,
+      3px 21px,
+      3px 18px,
+      0 18px,
+      0 3px,
+      3px 3px
+    );
+  }
+  :is(.ogu-share fieldset, .recap-live) input[type="checkbox"]:checked {
+    background: #ffcf69;
+    box-shadow:
+      inset 0 2px #ffedb2,
+      inset 0 -3px #bc762a;
+  }
+  .ogu-share input:checked:after,
+  .recap-live input[type="checkbox"]:checked:before {
+    content: "";
+    border: 0;
+    transform: none;
+    width: 15px;
+    height: 12px;
+    background: #102345;
+    clip-path: polygon(
+      0 25%,
+      20% 25%,
+      20% 50%,
+      40% 50%,
+      40% 25%,
+      60% 25%,
+      60% 0,
+      100% 0,
+      100% 25%,
+      80% 25%,
+      80% 50%,
+      60% 50%,
+      60% 75%,
+      40% 75%,
+      40% 100%,
+      20% 100%,
+      20% 75%,
+      0 75%
+    );
+  }
+}
+:is(.ogu-share, .recap-live) label:has(input[type="checkbox"]:focus-visible) {
+  outline: 2px solid #ffcf69;
+  outline-offset: 1px;
+}
+:is(.ogu-reader, .recap-live) :is(button, summary, a, select, input):focus-visible {
+  outline-offset: -5px;
+}
+:is(.ogu-reader, .recap-live)
+  :is(button.primary, .ogu-controls button:last-child, .ogu-share-primary):focus-visible {
+  outline-color: #091e44;
+}

@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import './player.css';
-import { StorySound } from './StorySound';
+import { events } from '../platform/events';
+import '../voxel.css';
 
 export interface Story {
-  soundFrame?: () => import('./sound.ts').SceneData;
   id: string;
   title: string;
   durationMs: number;
@@ -80,6 +80,7 @@ export function StoryPlayer({
     time.current = duration;
     setElapsed(duration);
     if (current === stories.length - 1) onFinish?.();
+    if (story?.finale && current === stories.length - 1) events.finish();
   };
   const move = (target: number) => {
     setTabbing(false);
@@ -162,10 +163,6 @@ export function StoryPlayer({
       }}
     >
       <div className="ogu-page" onContextMenu={(e) => e.preventDefault()}>
-        <StorySound id={story.id} elapsed={elapsed} duration={duration}
-          blocked={suspended} still={reduce} ended={ended} readFrame={story.soundFrame}
-          hasGate={stories.some((item) => item.id === 'familiar-gate')}
-          hasLongest={stories.some((item) => item.id === 'longest-day')} />
         <div
           className="ogu-art"
           data-suspended={suspended || reduce || undefined}
@@ -247,20 +244,15 @@ export function StoryPlayer({
         {(ended || manual || reduce) && (
           <div className="ogu-controls">
             {story.sharePanel && (
-              <button type="button" aria-haspopup="dialog" onClick={() => setSharing(true)}>
-                {!story.finale && (
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3" />
-                  </svg>
-                )}
+              <button type="button" aria-haspopup="dialog" onClick={() => { setSharing(true); events.share(); }}>
+                {!story.finale && <span className="voxel-send" aria-hidden="true" />}
                 {story.finale ? 'Поделиться итогами' : 'Поделиться'}
               </button>
             )}
             {story.finale ? (
               <button type="button" onClick={() => move(0)}>Пересмотреть</button>
             ) : current < stories.length - 1 && (
-              <button type="button" onClick={() => step(1)}>Дальше →</button>
+              <button type="button" onClick={() => step(1)}>Дальше <span className="voxel-next" aria-hidden="true" /></button>
             )}
           </div>
         )}

@@ -37,8 +37,6 @@ export function yearPassStory(snapshot, renderCampus) {
   const summary = passSummary(data, data.options.map(item => item.key));
   return {
     id: "year-pass", finale: true, durationMs: 4400,
-    soundData: { hero: !!summary.hero.length, line: !!summary.line,
-      grades: summary.rows.some(r => r.key === "grades"), rows: summary.rows.some(r => r.key !== "grades") },
     title: summary.label + " · " + summary.detail,
     sharePanel: close => <ShareCard year={data.year} id="year-pass" close={close}
       options={data.options} fact={selected => passSummary(data, selected)} render={renderFinale} />,

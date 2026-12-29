@@ -18,6 +18,7 @@ import { Limited } from './transport.ts';
 import { recapSources } from './session.ts';
 import { makeCard } from './check.ts';
 import './live.css';
+import '../voxel.css';
 
 const titles: Record<string, string> = {
   study: 'Обучение',
@@ -337,6 +338,14 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       return 'Вы вышли.';
     });
   }
+  const storageChoice = <>
+    <label className="consent">
+      <input id="save" type="checkbox" checked={save} disabled={busy}
+        onChange={(e) => consent(e.target.checked)} />
+      {data ? 'Сохранять при обновлении' : 'Сохранить итоги на 30 дней'}
+    </label>
+    {save && <small>Группа, проходы, расписание, посещаемость и загруженные оценки будут доступны всем, кто использует этот профиль браузера.</small>}
+  </>;
   return <>
     <main className="recap-live" aria-hidden={opening ? true : undefined}
       data-state={opening ? 'playing' : loading ? 'loading' : data ? 'ready' : welcome ? 'welcome' : 'login'}
@@ -438,7 +447,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
                   });
               }}
             >
-              Сохранить на 30 дней
+              Сохранить эти итоги на 30 дней
             </button>
           )}
           {outdated(data) && (
@@ -479,14 +488,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
               </label>
             </>
           )}
-          <label className="consent">
-            <input id="save" type="checkbox" checked={save} disabled={busy}
-              onChange={(e) => consent(e.target.checked)} />
-            Сохранить итоги на 30 дней
-          </label>
-          {save && <small>Группа, проходы, расписание, посещаемость и загруженные оценки будут доступны всем, кто использует этот профиль браузера.</small>}
+          {!data && storageChoice}
           {data && <details>
             <summary>Настройки загрузки</summary>
+            {storageChoice}
             <label>
               Что загрузить
               <select
@@ -540,7 +545,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
                   const updated = s.choose(choices);
                   show(updated);
                   offer(true);
-                  return 'Пересчитано на устройстве. Для записи выбора нажмите «Сохранить на 30 дней».';
+                  return 'Пересчитано на устройстве. Для записи выбора нажмите «Сохранить эти итоги на 30 дней».';
                 })
               }
             />

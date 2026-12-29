@@ -148,7 +148,6 @@ export function Opening({ snapshot, demo, onClose, paused = false, withTime = tr
     const ambient = () => scene.current?.startSnow();
     const pages = [{
       id: "opening",
-      soundData: { count: fallback ? 0 : profile.visited.filter(n => [1,2,3,4,6,17,20].includes(n)).length, fallback },
       title: "Твой " + profile.year + " в ОГУ",
       durationMs: 7000,
       startAmbient: ambient,
@@ -230,19 +229,6 @@ export function Opening({ snapshot, demo, onClose, paused = false, withTime = tr
     const source = { snapshot, pass, data, day, year: profile.year };
     return previewOrder(pages).map(story => ({
       ...story,
-      soundFrame: () => {
-        const frame = stage.frame;
-        const clock = story.id === "campus-time";
-        const pins = story.id === "entrances";
-        return {
-          ...story.soundData,
-          month: story.id === "rhythm" ? 11 : frame?.month,
-          blend: frame?.blend, previous: frame?.previous,
-          pins: pins ? Array.from(frame?.reveal?.values() ?? []) : undefined,
-          value: clock ? Math.floor(pass.total * Math.min(1, stage.time / pass.travel) / 60) : undefined,
-          total: clock ? Math.floor(pass.total / 60) : undefined,
-        };
-      },
       sharePanel: story.sharePanel ?? (close => <ShareCard year={profile.year} id={story.id}
         fact={() => shareFact(story, source)} close={close} />),
     }));

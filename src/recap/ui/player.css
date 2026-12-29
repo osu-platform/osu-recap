@@ -89,42 +89,17 @@
 }
 .ogu-controls {
   position: absolute;
-  inset: auto 5% clamp(6px, 1.5cqh, 14px);
+  inset: auto 5% clamp(8px, 2.6cqh, 22px);
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3cqw;
-  font-size: clamp(13px, 4cqw, 17px);
+  gap: min(14px, 3.6cqw);
 }
-.ogu-reader .ogu-controls button {
+.ogu-reader .ogu-page .ogu-controls button {
   min-width: 0;
   height: clamp(44px, 6.5cqh, 52px);
-  gap: 6px;
-  padding: 0 4px;
-  border-radius: 10px;
-  background: #102856ba;
-  border: 1px solid #fff6dd94;
-  color: var(--cream);
-  line-height: 1.1;
+  font-size: clamp(13px, 4cqw, 15px);
 }
-.ogu-reader .ogu-controls button:last-child {
-  background: #ffce68;
-  border-color: transparent;
-  color: var(--ink);
-}
-.ogu-reader .ogu-sound {
-  position: absolute;
-  top: 11px;
-  right: max(0px, 5% - 12px);
-  z-index: 3;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  color: var(--cream);
-  -webkit-tap-highlight-color: transparent;
-}
-.ogu-sound svg { width: 18px; height: 18px; }
-.ogu-sound:focus:not(:focus-visible) { outline: none; }
 /* Keep details reachable by swipe up, ArrowUp and keyboard focus. */
 .ogu-reader .ogu-controls ~ .ogu-action {
   bottom: calc(3cqh + 52px);
