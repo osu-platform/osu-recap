@@ -68,8 +68,8 @@ export function CampusBackdrop({ loading, ready, paused }) {
   // Warm the player while the user is still on the campus. OpeningView
   // provides the retry screen if a fresh import fails after a lost connection.
   useEffect(() => {
-    if (ready) void import('../opening/Opening.jsx').catch(() => {});
-  }, [ready]);
+    if (loading || ready) void import('../opening/Opening.jsx').catch(() => {});
+  }, [loading, ready]);
   return (
     <div className="campus-window" aria-hidden="true">
       <div className="campus-view" ref={view}>

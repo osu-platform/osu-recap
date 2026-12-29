@@ -61,6 +61,7 @@ export function teachersStory(snapshot, renderCampus) {
   const pitch = width/Math.floor(width/10);
   return {
     id:"teachers", durationMs,
+    soundData: { count: leaders.length },
     title:[total+" "+teachers(total)+" за год",
       ...leaders.map(r => r.name+" — "+pairs(r.count))].join(" · "),
     scene:time => {

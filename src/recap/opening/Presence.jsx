@@ -38,6 +38,7 @@ export function presenceStory(snapshot, renderCampus) {
   };
   return {
     id: "presence", durationMs: 5900, share,
+    soundData: { windows: 20 * row.attended / row.known },
     title: [share.label, share.value, share.detail].join(" · "),
     action: details([row]),
     scene: time => {

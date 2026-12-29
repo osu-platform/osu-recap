@@ -12,7 +12,7 @@
   color: #fff;
   text-shadow: 0 2px 6px #041939aa;
   font: italic bold min(8.7cqw, 4.7cqh)/1.1 Georgia, serif;
-  background: linear-gradient(#07173477, #091f47ba 20%, transparent 36% 58%, #091f47c9 75%, transparent);
+  background: linear-gradient(#07173477, #091f47ba 20%, transparent 36%);
 }
 .cx-view small, .cx-pair {
   display: flex;
@@ -25,6 +25,7 @@
 .cx-result {
   position: absolute;
   inset: auto 0 23%;
+  text-shadow: 0 1px 3px #041939, 0 2px 8px #041939, 0 0 16px #041939;
 }
 .cx-result strong { color: #ffda79; }
 .cx-pins {

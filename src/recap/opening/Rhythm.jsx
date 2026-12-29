@@ -7,7 +7,7 @@ const ease = x => {
   const t = Math.min(1, Math.max(0, x));
   return t*t*(3-2*t);
 };
-const angle = t => t*Math.PI/43200;
+const angle = t => (t % 43200)*Math.PI/21600;
 const gold = "#ffca62", ice = "#8ae3ff";
 
 function pack(ring) {
@@ -48,23 +48,22 @@ function face(ctx, rings, elapsed, turn) {
   disk(168,brass);
   disk(162,"#08152d");
   disk(156,blue);
-  for(let i=0;i<24;i++) {
-    const p = ease((elapsed-320-i*43)/580);
+  for(let i=0;i<12;i++) {
+    const a = angle(i*3600);
+    const p = ease((elapsed-320-i*86)/580);
     ctx.save();
-    ctx.rotate(i*Math.PI/12);
+    ctx.rotate(a);
     ctx.globalAlpha = p;
     ctx.fillStyle = i%3 ? "#91abc6" : "#fff3c9";
     ctx.fillRect(-2,-162-42*(1-p),4,i%3 ? 5 : 9);
     ctx.restore();
-    if(i%3===0) {
-      ctx.globalAlpha = p;
-      ctx.font = "bold 19px system-ui";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#fff3d4";
-      ctx.fillText(i,107*Math.sin(i*Math.PI/12),-110*Math.cos(i*Math.PI/12));
-      ctx.globalAlpha = 1;
-    }
+    ctx.globalAlpha = p;
+    ctx.font = i%3 ? "600 16px system-ui" : "bold 20px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = i%3 ? "#c4d9f3" : "#fff3d4";
+    ctx.fillText(i || 12,105*Math.sin(a),-105*Math.cos(a));
+    ctx.globalAlpha = 1;
   }
   for(const ring of rings) {
     const t = elapsed-ring.start;
@@ -150,6 +149,7 @@ export function rhythmStory(snapshot) {
     id:"rhythm", title:["Твой ритм",...rings.map(r=>r.label+" "+r.clock),
       data.fact && data.fact.label+" — "+data.fact.amount].filter(Boolean).join(". "),
     durationMs:10000,
+    soundData: { count: rings.length },
     scene:elapsed=><Rhythm {...{elapsed,rings,snow}} fact={data.fact}/>,
     startAmbient() {
       const el = snow.current;

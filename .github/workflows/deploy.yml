@@ -32,6 +32,8 @@ jobs:
       - run: npm test
 
       - name: Build
+        env:
+          VITE_RECAP_IMAGE_ORIGIN: https://osu-recap-tmp.davg-team.ru
         run: npm run build
 
       - name: Upload artifact

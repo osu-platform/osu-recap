@@ -63,6 +63,7 @@ export function gradesStory(snapshot, renderCampus) {
     credits && credits + " " + label(credits)].filter(Boolean).join(" · ");
   return {
     id: "grades", title, durationMs,
+    soundData: { count: average ? grades.length : 0 },
     action: details(heading, snapshot.period, data),
     scene(time) {
       const reveal = (start, length = 700) => smooth((time - start) / length);

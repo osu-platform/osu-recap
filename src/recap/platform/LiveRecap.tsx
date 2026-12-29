@@ -4,6 +4,7 @@ import { bindHost } from './bridge';
 import { Assignments } from './Assignments';
 import { CampusBackdrop } from './CampusBackdrop';
 import { OpeningView } from './OpeningView.jsx';
+import { TeacherReview, hasTeacherQuestions } from './TeacherReview.jsx';
 import { sourceCoverage, type Snapshot } from '../core/index.ts';
 import {
   RecapSession,
@@ -14,7 +15,7 @@ import {
   type Options,
 } from './index.ts';
 import { Limited } from './transport.ts';
-import { lessonGaps, recapSources } from './session.ts';
+import { recapSources } from './session.ts';
 import { makeCard } from './check.ts';
 import './live.css';
 
@@ -173,9 +174,9 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
   const instance = useRef<RecapSession | undefined>(undefined);
   const [data, show] = useState<Snapshot>();
 
-  // Swap the live preview in place so the current story keeps its playback position.
   const [opening, showOpening] = useState<Snapshot>();
-  const [preview, setPreview] = useState<Snapshot>();
+  const [editTeachers, setEditTeachers] = useState(false);
+  const canEditTeachers = React.useMemo(() => data && hasTeacherQuestions(data), [data]);
   const [viewed, setViewed] = useState(false);
   const [status, tell] = useState('');
   const [busy, working] = useState(false);
@@ -189,8 +190,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
   const serial = useRef(0);
   const form = useRef<HTMLFormElement>(null);
   const close = React.useCallback(() => {
+    setEditTeachers(false);
     showOpening(undefined);
     setViewed(true);
+    setReturning(false);
   }, []);
   useEffect(() => bindHost(host, opening ? close : null, pause), [host, opening, close]);
   useEffect(() => {
@@ -206,13 +209,13 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
     const session = new RecapSession(() => {
       if (!live) return;
       form.current?.reset();
+      setEditTeachers(false);
       consent(false);
       show(undefined);
       setReturning(false);
       setViewed(false);
 
       showOpening(undefined);
-      setPreview(undefined);
       offer(false);
       tell('');
     });
@@ -234,7 +237,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
     if (!session) return;
     const id = ++serial.current;
     working(true);
-    setPreview(undefined);
+    if (loading) {
+      setEditTeachers(false);
+      showOpening(undefined);
+    }
     setLoading(loading);
     setFailed(false);
     tell('');
@@ -260,7 +266,6 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
         );
     } finally {
       if (id === serial.current) {
-        setPreview(undefined);
         working(false);
         setLoading(false);
       }
@@ -277,15 +282,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
     const credentials = active ? null : { login: input('login'), password: input('password') };
     void run(async (s) => {
       let failed = false;
-      let campus: Snapshot | undefined;
       const options: Options = {
         save,
         reloadPrevious,
         sources: data && source ? [source] : recapSources,
-        onCampusReady: (value) => {
-          campus = value;
-          setPreview(value);
-        },
         progress: (key, phase, until) => {
           if (phase === 'retry' && until) {
             tell(titles[key] + ' · повтор в ' + new Date(until).toLocaleTimeString('ru'));
@@ -297,16 +297,21 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       };
       const result = await (credentials ? s.login(credentials, options) : s.refresh(options));
       if (s.data !== result.data) return '';
-      if (campus) showOpening(current => current === campus ? result.data : current);
       show(result.data);
       setViewed(false);
       consent(save && result.saved);
       const ok = result.coverage.some((c) => ['complete', 'empty', 'partial'].includes(c.status));
       offer(ok && !result.saved);
       setReturning(false);
-      const gap = result.coverage.some(c => c.request.source === 'attendance' || c.request.source === 'schedule')
-        && lessonGaps(result.data).length > 0;
-      setFailed(!ok || failed || !!result.storageError || !!result.interrupted);
+      const missing = result.incomplete.map(key => titles[key]).join(', ');
+      const problem = !ok || failed || !!missing || !!result.storageError || !!result.interrupted;
+      setFailed(problem);
+      // Only a new full collection can start playback. Restoring a saved copy,
+      // changing a subgroup or closing the player must never trigger it again.
+      if (!problem && (!data || !source)) {
+        showOpening(result.data);
+        return result.saved ? 'Сохранено на устройстве на 30 дней.' : '';
+      }
       return (
         (!ok
           ? 'Не удалось обновить разделы. Попробуйте ещё раз.'
@@ -318,7 +323,8 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
         (result.interrupted instanceof Limited
           ? ' ОГУ ограничил запросы до ' + new Date(result.interrupted.until).toLocaleTimeString('ru') + '.'
           : result.interrupted ? ' Часть разделов недоступна.' : '') +
-        (gap ? ' Данные о парах неполные. Можно обновить расписание отдельно.' : '')
+        (missing ? ' Не всё загрузилось (' + missing +
+          '). В «Моих данных» выберите раздел и нажмите «Обновить из ЛК».' : '')
       );
     }, true);
   }
@@ -331,14 +337,15 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
       return 'Вы вышли.';
     });
   }
-  if (opening) return <OpeningView snapshot={opening} paused={paused} onClose={close} />;
-  return (
-    <main className="recap-live" data-state={loading ? 'loading' : data ? 'ready' : welcome ? 'welcome' : 'login'} data-paused={paused}>
+  return <>
+    <main className="recap-live" aria-hidden={opening ? true : undefined}
+      data-state={opening ? 'playing' : loading ? 'loading' : data ? 'ready' : welcome ? 'welcome' : 'login'}
+      data-paused={paused || !!opening}>
       <header className="campus-hero">
-        <CampusBackdrop loading={loading} ready={!!data} paused={paused} />
-        <h1>Твой год в ОГУ <strong>2026</strong></h1>
+        <CampusBackdrop loading={loading} ready={!!data} paused={paused || !!opening} />
+        <h1 hidden={!!opening}>Твой год в ОГУ <strong>2026</strong></h1>
       </header>
-      <div className="campus-actions">
+      <div className="campus-actions" hidden={!!opening}>
       {loading && (
         <div className="campus-loading">
           <h2>Собираем твой год</h2>
@@ -347,16 +354,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
           </div>
         </div>
       )}
-      {!loading && data && <h2>{returning ? 'С возвращением!' : 'Итоги готовы'}</h2>}
       <p id="status" role="status" className={failed ? 'alert' : ''}>
         {status || (loading ? 'Подключаемся к ОГУ…' : '')}
       </p>
-      {loading && <small>Оставь окно открытым, пока мы загружаем данные и возвращаем настройки ЛК.</small>}
-      {loading && preview && (
-        <button className="primary" id="preview" onClick={() => showOpening(preview)}>
-          Смотреть первые истории
-        </button>
-      )}
+      {loading && <small>Не закрывай вкладку до восстановления фильтров ЛК.</small>}
       {loading && <button id="logout" onClick={logout}>Остановить и выйти</button>}
       <div hidden={loading}>
       {welcome && (
@@ -387,18 +388,24 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
           </button>
         </section>
       )}
-      {data && (
+      {data && !loading && (
         <section>
           <Coverage data={data} />
           <button className="primary" id="read" disabled={busy} onClick={() => showOpening(data)}>
-            {returning || viewed ? 'Смотреть снова' : 'Начать'}
+            {viewed ? 'Смотреть снова' : returning ? 'Смотреть итоги' : 'Начать'}
           </button>
         </section>
       )}
-      <details className="campus-controls" key={data ? 'settings' : welcome ? 'welcome' : 'login'} open={!data && !welcome}>
-        <summary hidden={!data && !welcome}>Управление данными</summary>
+      <details className="campus-controls" key={opening ? 'playing' : data ? 'settings' : welcome ? 'welcome' : 'login'} open={!data && !welcome}>
+        <summary hidden={!data && !welcome}>Мои данные</summary>
       {data && (
         <section>
+          {canEditTeachers && (
+            <button type="button" disabled={busy} onClick={() => {
+              setEditTeachers(true);
+              showOpening(data);
+            }}>Изменить преподавателей</button>
+          )}
           <button
             id="recalc"
             disabled={busy}
@@ -478,10 +485,6 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
             Сохранить итоги на 30 дней
           </label>
           {save && <small>Группа, проходы, расписание, посещаемость и загруженные оценки будут доступны всем, кто использует этот профиль браузера.</small>}
-          <button className="primary" type="submit" id="submit" disabled={busy}>
-            {active ? 'Обновить из ЛК' : 'Войти и собрать итоги'}
-          </button>
-          {!active && <small>Данные для входа передаются напрямую в ОГУ. Пароль остаётся только в памяти вкладки до выхода.</small>}
           {data && <details>
             <summary>Настройки загрузки</summary>
             <label>
@@ -492,7 +495,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
                 value={source}
                 onChange={(e) => choose(e.target.value as Source | '')}
               >
-                <option value="">Обучение, проходы и пары</option>
+                <option value="">Все разделы итогов</option>
                 {Object.entries(titles)
                   .filter(([k]) => k !== 'holdings')
                   .map(([k, label]) => (
@@ -507,6 +510,10 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
             Загрузка может временно изменить фильтры ЛК. Не закрывайте страницу до окончания.
           </small>
           </details>}
+          <button className="primary" type="submit" id="submit" disabled={busy}>
+            {active ? 'Обновить из ЛК' : data ? 'Войти и обновить' : 'Войти и собрать итоги'}
+          </button>
+          {!active && <small>Логин и пароль отправляются напрямую в ОГУ и остаются только в памяти вкладки до выхода.</small>}
         </form>
       </section>}
       {!loading && (active || data) && <button id="logout" onClick={logout}>Выйти</button>}
@@ -523,9 +530,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
           Удалить с устройства
         </button>
       )}
-      </details>
-      </div>
-      <div id="output" hidden={!viewed || loading}>
+      <div id="output" hidden={loading}>
         {data && (
           <div hidden={busy}>
             <Assignments
@@ -541,7 +546,7 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
             />
           </div>
         )}
-        {viewed && data && !busy && (
+        {viewed && data && !busy && !opening && (
           <>
             <section>
               <button
@@ -581,8 +586,21 @@ export function LiveRecap({ host }: { host?: Parameters<typeof connect>[0] } = {
           </>
         )}
       </div>
-      {!loading && <footer>Студенческий проект</footer>}
+      </details>
+      </div>
+      {!loading && <footer>
+        <a href="https://github.com/osu-platform/osu-recap" target="_blank" rel="noopener noreferrer">
+          Исходный код на GitHub
+        </a>
+      </footer>}
       </div>
     </main>
-  );
+    {opening && (
+      <div className="campus-playback">
+        <TeacherReview snapshot={opening} forceEdit={editTeachers} session={instance.current}>
+          {(resolved: Snapshot) => <OpeningView snapshot={resolved} paused={paused} onClose={close} />}
+        </TeacherReview>
+      </div>
+    )}
+  </>;
 }

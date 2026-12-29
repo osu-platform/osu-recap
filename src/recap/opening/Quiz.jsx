@@ -3,6 +3,7 @@ import { studyData } from "./study.js";
 import winter from "./winter.webp";
 import "./quiz.css";
 
+const leaderStart = 735;
 const colors = ["#ffcb57", "#89d5ff", "#78ebb4"];
 const duration = 1600;
 const reveal = 1350;
@@ -88,7 +89,6 @@ function Result({data, answer, ms}) {
   const single = ranking.length === 1;
   const uncertain = unknown > 0 && !canGuess;
   const selected = ranking.findIndex(r => r.name === answer);
-  const leaderStart = 735;
   let note = selected > 0 ? "Твой ответ" : "";
   if (selected >= 0 && canGuess && !unknown) {
     const gap = first.count - ranking[selected === 0 ? 1 : selected].count;
@@ -146,6 +146,9 @@ function Quiz({data,time}) {
   const asking = data.canGuess && answer === null;
   const view = useRef(null);
   const ms = useReveal(time,data.canGuess ? choice?.time ?? null : 0,view);
+  useLayoutEffect(() => {
+    if (choice) view.current?.dispatchEvent(new CustomEvent("ogu-quiz-reveal", { bubbles: true, detail: ms }));
+  }, [choice, ms]);
   useLayoutEffect(() => {
     const el = view.current;
     const measure = () => el.classList.toggle("quiz-scroll",el.scrollHeight > el.clientHeight);

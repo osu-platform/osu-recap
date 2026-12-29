@@ -1,4 +1,26 @@
 body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
+body:has(.campus-playback) { overflow:hidden }
+.campus-playback {
+  position:fixed;
+  inset:0;
+  z-index:1;
+  overflow:auto;
+  color:#fff6dd;
+  font:16px/1.45 system-ui,sans-serif;
+}
+.recap-live[data-state=playing] .campus-hero {
+  grid-column:1/-1;
+  height:calc(min(100dvh,var(--recap-height,100dvh)) - var(--recap-top,env(safe-area-inset-top)) - var(--recap-bottom,env(safe-area-inset-bottom)));
+}
+.campus-wait {
+  position:absolute;
+  bottom:12%;
+  inset-inline:0;
+  text-align:center;
+  text-shadow:0 1px 5px #071638;
+  animation:campusFade .2s .45s backwards;
+}
+.recap-live.campus-error {display:grid;place-content:center;background:#091e44c9;padding:24px}
 @media(prefers-reduced-motion:no-preference) {
   .opening-player { animation:campusFade .38s ease-out }
 }
@@ -116,14 +138,7 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
 }
 .recap-live input::placeholder {color:#c6ddfa}
 .recap-live :focus-visible {outline:2px solid var(--gold);outline-offset:3px}
-.recap-live input[type='checkbox'] {
-  accent-color:var(--gold);
-  width:19px;
-  height:19px;
-  margin:0 9px 0 0;
-  vertical-align:middle;
-}
-.recap-live label.consent {
+.recap-live label:has(input[type='checkbox']) {
   display:flex;
   align-items:center;
   min-height:44px;
@@ -132,8 +147,9 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
   color:#d5e7ff;
   font-size:14px;
 }
-.recap-live input#save {
+.recap-live input[type='checkbox'] {
   appearance:none;
+  margin:0 10px 0 0;
   flex:none;
   display:grid;
   place-items:center;
@@ -144,11 +160,11 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
   background:#16335f;
   cursor:pointer;
 }
-.recap-live input#save:checked {
+.recap-live input[type='checkbox']:checked {
   background:var(--gold);
   border-color:var(--gold);
 }
-.recap-live input#save:checked::before {
+.recap-live input[type='checkbox']:checked::before {
   content:"";
   width:10px;
   height:5px;
@@ -157,8 +173,8 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
   transform:translateY(-1px) rotate(-45deg);
 }
 @media(forced-colors:active) {
-  .recap-live input#save {appearance:auto}
-  .recap-live input#save:checked::before {content:none}
+  .recap-live input[type='checkbox'] {appearance:auto}
+  .recap-live input[type='checkbox']:checked::before {content:none}
 }
 .recap-live button, .recap-live summary {
   border:0;
@@ -188,7 +204,26 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
 .recap-live button:active {transform:translateY(2px)}
 .recap-live button:disabled {opacity:.55}
 .recap-live #remove {color:#e8bcbd}
-.recap-live footer {color:#a1bbdb;letter-spacing:.08em;font-size:12px;margin:12px auto}
+.recap-live footer a {display:inline-block;color:#b6d6fb;font-size:13px;padding:10px;text-underline-offset:3px}
+.recap-live summary {font-weight:600;list-style:none}
+.recap-live summary::-webkit-details-marker {display:none}
+.recap-live summary::after {
+  content:"";
+  display:inline-block;
+  width:7px;
+  height:7px;
+  margin:0 0 3px 12px;
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);
+}
+.recap-live details[open] > summary::after {transform:rotate(225deg);margin-bottom:0}
+.recap-live .campus-controls > summary {font-size:16px;width:100%;background:#16335f}
+.recap-live form details {margin-bottom:10px}
+.recap-live select {margin-top:6px}
+.recap-live .question {padding:8px 0;border-top:1px solid #ffffff24}
+.recap-live .question button {width:100%}
+.recap-live #logout, .recap-live #remove {margin-block:5px}
 .recap-live img {display:block;width:min(100%,310px);border-radius:14px;margin:14px auto}
 .recap-live button[aria-pressed=true] {background:#284e82;color:white}
 @media(max-width:849px) {
@@ -199,6 +234,11 @@ body:has(.recap-live), body:has(.opening-player) { background:#091e44; }
   .recap-live[data-state=welcome] .campus-hero { height:clamp(250px,57svh,650px) }
 }
 @media (max-width: 500px) and (max-height: 640px) {
+  .recap-live .campus-actions {padding:0 16px 8px}
+  .recap-live input:not([type='checkbox']) {padding:10px 14px}
+  .recap-live label {margin:6px 0}
+  .recap-live section {margin-bottom:4px}
+  .recap-live small {margin-bottom:4px}
   .recap-live[data-state=login] .campus-hero { height:clamp(182px,calc(100svh - 380px - var(--recap-top,env(safe-area-inset-top))),48svh) }
   .campus-hero h1 { font-size:clamp(17px,5.5vw,22px);padding-top:10px }
   .campus-hero strong { display:inline;font-size:1.28em }

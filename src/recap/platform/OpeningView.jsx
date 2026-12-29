@@ -19,7 +19,7 @@ class PlayerBoundary extends React.Component {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="recap-live">
+      <main className="recap-live campus-error">
         <p role="alert">Не удалось открыть истории. Проверьте соединение и попробуйте снова.</p>
         <button onClick={this.props.onClose}>Вернуться к итогам</button>
       </main>
@@ -30,7 +30,7 @@ class PlayerBoundary extends React.Component {
 function LazyPlayer({ snapshot, paused, demo, onClose }) {
   const [Opening] = React.useState(loadOpening);
   return (
-    <Suspense fallback={<p role="status">Загружаем истории…</p>}>
+    <Suspense fallback={<p className="campus-wait" role="status">Открываем истории…</p>}>
       <Opening paused={paused} snapshot={snapshot} demo={demo} onClose={onClose} />
     </Suspense>
   );

@@ -2,10 +2,16 @@ import { enrolled, of, resolveSlots } from "../core/snapshot.ts";
 import { DAY, clip, contains, iso, stamp, total, windowOf } from "../core/time.ts";
 import { campusTimeline } from "./seasonPass.js";
 
-function covered(snapshot, source, day) {
+function covered(snapshot, source, day, verifiedDay = false) {
   return snapshot.parts.some(p => p.request.source === source && p.list !== "more" &&
     p.accepted.some(range => contains(range, day)) &&
-    !p.issues.some(i => i.level !== "info" && (!i.days || contains(i.days, day))));
+    !p.issues.some(i => {
+      // SCUD reports missing dates at page level. An accepted, closed day
+      // with its own usable scale is not part of that gap.
+      if (verifiedDay && !i.days && i.level === "restrict" &&
+          (i.code === "gap" || i.code === "clipped")) return false;
+      return i.level !== "info" && (!i.days || contains(i.days, day));
+    }));
 }
 
 function daysInCampus(s) {
@@ -14,7 +20,7 @@ function daysInCampus(s) {
   const closed = new Set(of(s.facts, "day").filter(d => d.closed && d.scale === "usable" &&
     d.day < s.period.cutoff.slice(0, 10)).map(d => d.day));
   return [...visits].filter(([day, seconds]) => closed.has(day) && seconds > 0 &&
-    covered(s, "scud", day) && enrolled(s.facts, day, s.scope.program));
+    covered(s, "scud", day, true) && enrolled(s.facts, day, s.scope.program));
 }
 
 export function shortestData(snapshot) {

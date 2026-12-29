@@ -8,10 +8,43 @@ const amount = (n, forms) => n + " " + (forms[plural.select(n)] ?? forms.many);
 const label = id => id === "ФОЗ" ? id : "Корпус № " + id;
 const pairs = n => amount(n, { one: "пара", few: "пары", many: "пар" });
 
+function CrossingResult({ pins, value, opacity }) {
+  const ref = React.useRef(null);
+  const visible = opacity > 0;
+  React.useLayoutEffect(() => {
+    if (!visible || !pins.current) return;
+    const node = ref.current;
+    const layer = pins.current;
+    const place = () => {
+      node.style.translate = "";
+      const base = node.getBoundingClientRect();
+      const preferred = base.top;
+      const top = node.previousElementSibling.getBoundingClientRect().bottom + 10;
+      const bottom = node.parentElement.getBoundingClientRect().bottom - base.height - 76;
+      const markers = Array.from(layer.children, pin => pin.getBoundingClientRect());
+      const candidates = [preferred, ...markers.flatMap(pin =>
+        [pin.top - base.height - 12, pin.bottom + 12])];
+      const best = candidates.filter(y => y >= top && y <= bottom &&
+        markers.every(pin => y + base.height <= pin.top - 10 || y >= pin.bottom + 10))
+        .sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred))[0];
+      node.style.translate = `0 ${(best ?? preferred) - preferred}px`;
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(layer);
+    observer.observe(node);
+    place();
+    return () => observer.disconnect();
+  }, [pins, visible]);
+  return <div ref={ref} className="cx-result" style={{ opacity }}>
+    Так было <strong>{value}</strong>
+  </div>;
+}
+
 export function crossingStory(snapshot, renderCampus) {
   const data = crossingData(snapshot);
   if (!data) return null;
   const { from, to, count } = data;
+  const pins = React.createRef();
   const durationMs = 7400;
   const share = {
     value: amount(count, { one: "раз", few: "раза", many: "раз" }),
@@ -32,7 +65,7 @@ export function crossingStory(snapshot, renderCampus) {
       };
       // Mount the roof anchors before Frame projects them in its layout effect.
       return <>
-        <div className="cx-pins" aria-hidden="true" ref={node => { frame.pins = node; }}>
+        <div className="cx-pins" aria-hidden="true" ref={node => { pins.current = frame.pins = node; }}>
           {[from, to].map((id, i) => <i key={id} data-id={id}
             style={{ opacity: frame.reveal.get(id) }}>{i + 1}</i>)}
         </div>
@@ -43,9 +76,7 @@ export function crossingStory(snapshot, renderCampus) {
             <span style={{ opacity: enter }}>① Вход<br />{label(from)}</span>
             <span style={{ opacity: leave }}>② Выход<br />{label(to)}</span>
           </div>
-          <div className="cx-result" style={{ opacity: result }}>
-            Так было <strong>{share.value}</strong>
-          </div>
+          <CrossingResult pins={pins} value={share.value} opacity={result} />
         </div>
       </>;
     },

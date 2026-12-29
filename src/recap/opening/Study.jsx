@@ -93,6 +93,8 @@ export function studyStory(snapshot, renderCampus) {
   const duration = data.periodLabel === "по расписанию" ? hours : hours + " по расписанию";
   return {
     id:"study", durationMs:6500,
+    soundData: { weeks: data.weeks.length, cells: Math.max(...data.weeks.map(w => w.cells.length)),
+      stacks: data.rows.map(r => r.count) },
     title:[count+" "+data.periodLabel,duration,...data.rows.map(r => r.label+" — "+r.count)].join(" · "),
     scene:time => <>
       {renderCampus ? renderCampus(time) : <img alt="" className="study-winter" src={winter}/>}

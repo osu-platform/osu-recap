@@ -4,6 +4,7 @@ import { Direct, AccessError, now } from './transport.ts';
 import { schemaVersion, version as parserVersion } from '../core/parse.ts';
 import { days } from '../core/time.ts';
 import type { Credentials, Progress, Source } from './transport.ts';
+import { setTabAnswers, tabAnswers, validAnswers, type TeacherAnswers } from './teacherAnswers.ts';
 
 export const defaults: Source[] = [
   'study',
@@ -14,7 +15,7 @@ export const defaults: Source[] = [
   'statements',
   'educ',
 ];
-export const recapSources: Source[] = ['study', 'scud', 'attendance', 'schedule'];
+export const recapSources: Source[] = ['study', 'scud', 'progress', 'attendance', 'schedule'];
 export function lessonGaps(data: Snapshot) {
   const scheduled = new Set(
     data.parts.filter(p => p.request.source === 'schedule').flatMap(p => p.accepted.flatMap(days)),
@@ -32,8 +33,11 @@ export function year2026(): Period {
     cutoff: now(),
   };
 }
+// The local Node preview creates a new session on each refresh. Keep its
+// identity namespace in process memory, still scoped to the verified student.
+const previewSalt = typeof window === 'undefined' ? crypto.randomUUID() : undefined;
 const ttl = 30 * 86400000;
-type RecordData = { salt: string; data: Snapshot; expires: number };
+type RecordData = { salt: string; data: Snapshot; expires: number; teacherAnswers?: TeacherAnswers };
 type State = { revision: string; record?: RecordData };
 const cleanLegacy = () => {
   if (typeof window === 'undefined') return;
@@ -89,7 +93,6 @@ const samePeriod = (a: Period, b: Period) =>
   a.bounds.until === b.bounds.until &&
   JSON.stringify(a.terms) === JSON.stringify(b.terms);
 export type Options = {
-  onCampusReady?: (preview: Snapshot) => void;
   sources?: Source[];
   period?: Period;
   save?: boolean;
@@ -122,6 +125,7 @@ function coversPrevious(before: Snapshot, after: Snapshot) {
 export class RecapSession {
   #credentials?: Credentials;
   #current?: RecordData;
+  #saved = false;
   #job?: AbortController;
   #bus?: BroadcastChannel;
   #timer?: ReturnType<typeof setTimeout>;
@@ -200,6 +204,7 @@ export class RecapSession {
       )
         throw new AccessError('schema');
       windowOf(record.data.period);
+      this.#saved = true;
       this.#show(record);
     }
     return this.data;
@@ -269,7 +274,7 @@ export class RecapSession {
           }
         }
       }
-      const salt = old?.salt ?? crypto.randomUUID();
+      const salt = old?.salt ?? previewSalt ?? crypto.randomUUID();
       const transport = new Direct(credentials, signal, options.progress ?? (() => {}));
       const { profile, group, main } = await transport.verify(
         salt,
@@ -283,15 +288,10 @@ export class RecapSession {
         !(upgrade && previous.parts.some(p => p.request.source === 'schedule' && successful(p)));
       const primary = auto ? sources.filter(s => s !== 'attendance' && s !== 'schedule') : sources;
       const incoming = await transport.collect(scope, period, primary, main);
-      if (auto) {
-        const partial = () => snapshot(scope, period, incoming, upgrade ? undefined : previous, options.choices);
-        if (options.onCampusReady && primary.includes('scud')) {
-          const campus = partial();
-          if (campus.facts.some(f => f.kind === 'visit')) options.onCampusReady(campus);
-        }
+      if (auto && !transport.interrupted) {
         incoming.push(...await transport.collect(scope, period, ['attendance'], main, {}));
         // The journal already contains the timetable. Fill only missing study dates.
-        const gaps = lessonGaps(partial());
+        const gaps = lessonGaps(snapshot(scope, period, incoming, upgrade ? undefined : previous, options.choices));
         if (gaps.length && !transport.interrupted)
           incoming.push(...await transport.collect(scope, period, ['schedule'], main, { gaps }));
       }
@@ -304,7 +304,7 @@ export class RecapSession {
         options.choices,
       );
       if (upgrade && !coversPrevious(previous, data)) throw new AccessError('upgradeIncomplete');
-      const record = { data, salt, expires: Date.now() + ttl };
+      const record = { data, salt, expires: Date.now() + ttl, teacherAnswers: old?.teacherAnswers };
       const usable = incoming.some((p) => successful(p.coverage));
       if (state && usable) {
         const revision = state.revision;
@@ -323,8 +323,22 @@ export class RecapSession {
       }
       signal.throwIfAborted();
       this.#credentials = credentials;
+      if (saved) setTabAnswers();
+      this.#saved = saved || (!usable && !!old && this.#saved);
       this.#show(usable || !old ? record : { ...old, data });
-      return { data, saved, storageError, coverage: incoming.map((p) => p.coverage), interrupted: transport.interrupted };
+      const coverage = incoming.map(p => p.coverage);
+      const incomplete = sources.filter(source => {
+        const parts = coverage.filter(p => p.request.source === source);
+        if (source === 'schedule' && auto && !parts.length) return lessonGaps(data).length > 0;
+        if (!parts.length || parts.some(p => !successful(p))) return true;
+        if (source === 'schedule' && auto && lessonGaps(data).length) return true;
+        const summary = sourceCoverage(data, source);
+        return (summary.missing.length > 0 && !(auto && source === 'schedule')) ||
+          summary.parts.some(p => p.stale) ||
+          parts.some(p => p.status === 'partial' && p.issues.some(i =>
+            i.level !== 'info' && i.code !== 'clipped' && i.code !== 'gap'));
+      });
+      return { data, saved, storageError, coverage, incomplete, interrupted: transport.interrupted };
     } catch (e) {
       if (
         !signal.aborted &&
@@ -334,6 +348,30 @@ export class RecapSession {
         this.logout(false);
       throw e;
     }
+  }
+  teacherAnswers(snapshot: Snapshot): TeacherAnswers {
+    const record = this.#current;
+    if (!record || record.expires <= Date.now() || snapshot.scope.profile !== record.data.scope.profile)
+      return {};
+    return record.teacherAnswers ?? (this.#saved ? {} : tabAnswers());
+  }
+  async rememberTeachers(snapshot: Snapshot, values: TeacherAnswers) {
+    const record = this.#current;
+    if (!record || record.expires <= Date.now() || snapshot.scope.profile !== record.data.scope.profile)
+      return;
+    const teacherAnswers = validAnswers(values);
+    record.teacherAnswers = teacherAnswers;
+    if (!this.#saved) {
+      setTabAnswers(teacherAnswers);
+      return;
+    }
+    // Same record, consent and deadline. Never recreate an expired/deleted copy.
+    await transaction(state => {
+      const prior = state.record;
+      if (!prior || prior.expires !== record.expires || prior.salt !== record.salt ||
+        prior.data.scope.profile !== record.data.scope.profile) return state;
+      return { revision: crypto.randomUUID(), record: { ...prior, teacherAnswers } };
+    }, this.#job?.signal);
   }
   async save() {
     const data = this.data,
@@ -355,10 +393,14 @@ export class RecapSession {
       return { revision: crypto.randomUUID(), record };
     }, job.signal);
     job.signal.throwIfAborted();
+    this.#saved = true;
+    setTabAnswers();
     this.#show(record);
     this.#bus?.postMessage('changed');
   }
   logout(notify = true) {
+    this.#saved = false;
+    if (notify) setTabAnswers();
     this.#job?.abort();
     this.#job = undefined;
     this.#credentials = undefined;

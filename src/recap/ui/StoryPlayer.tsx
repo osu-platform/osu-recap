@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import './player.css';
+import { StorySound } from './StorySound';
 
 export interface Story {
+  soundFrame?: () => import('./sound.ts').SceneData;
   id: string;
   title: string;
   durationMs: number;
@@ -51,6 +53,7 @@ export function StoryPlayer({
   const [panel, setPanel] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [held, setHeld] = useState(false);
+  const [tabbing, setTabbing] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [ended, setEnded] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -79,6 +82,7 @@ export function StoryPlayer({
     if (current === stories.length - 1) onFinish?.();
   };
   const move = (target: number) => {
+    setTabbing(false);
     if (target >= stories.length) return finish();
     if (story?.interactive && Math.max(0, target) === current) setReplay((n) => n + 1);
     setManual(false);
@@ -132,15 +136,21 @@ export function StoryPlayer({
   }, [panel]);
   if (!story) return <div className="ogu-empty">{empty ?? 'Пока нет доступных историй'}</div>;
   const toggle = () => (ended ? move(current) : setManual((p) => !p));
-  const step = (direction: number) => move(current + direction);
+  const step = (direction: number) => {
+    if (direction < 0 && current === 0 && onClose) return onClose();
+    move(current + direction);
+  };
   const details = story.action;
   return (
     <section
       ref={reader}
       className={'ogu-reader ' + className}
       aria-label="Итоги в ОГУ"
-      tabIndex={0}
+      tabIndex={-1}
+      data-tabbing={tabbing || undefined}
+      onPointerDownCapture={() => setTabbing(false)}
       onKeyDown={(e) => {
+        setTabbing(e.key === 'Tab');
         if (sharing || panel || e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.key === 'ArrowRight') step(1);
         else if (e.key === 'ArrowLeft') step(-1);
@@ -152,6 +162,10 @@ export function StoryPlayer({
       }}
     >
       <div className="ogu-page" onContextMenu={(e) => e.preventDefault()}>
+        <StorySound id={story.id} elapsed={elapsed} duration={duration}
+          blocked={suspended} still={reduce} ended={ended} readFrame={story.soundFrame}
+          hasGate={stories.some((item) => item.id === 'familiar-gate')}
+          hasLongest={stories.some((item) => item.id === 'longest-day')} />
         <div
           className="ogu-art"
           data-suspended={suspended || reduce || undefined}
@@ -175,41 +189,12 @@ export function StoryPlayer({
         <span className="ogu-announcement" aria-live="polite">
           {current + 1} из {stories.length}. {story.title}
         </span>
-        <div className="ogu-controls">
-          {story.sharePanel && !story.finale && (ended || manual) && (
-            <button type="button" aria-label="Поделиться историей" aria-haspopup="dialog"
-              onClick={() => setSharing(true)}>
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2" />
-              </svg>
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label={ended ? 'Повторить историю' : manual ? 'Продолжить' : 'Пауза'}
-            onClick={toggle}
-          >
-            <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
-              {ended ? (
-                <path d="M5 5V1L0 7l5 5V8a8 8 0 1 1-1 8H1A11 11 0 1 0 5 5" />
-              ) : manual ? (
-                <path d="M6 3L21 12L6 21Z" />
-              ) : (
-                <path d="M5 3h5v18H5zm9 0h5v18h-5z" />
-              )}
-            </svg>
-          </button>
-          {onClose && (
-            <button type="button" aria-label="Закрыть" onClick={onClose}>
-              ×
-            </button>
-          )}
-        </div>
         <div
           className="ogu-zones"
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return;
+            e.preventDefault();
+            reader.current?.focus({ preventScroll: true });
             press.current = {
               id: e.pointerId,
               x: e.clientX,
@@ -231,6 +216,10 @@ export function StoryPlayer({
             press.current = undefined;
             const dx = e.clientX - p.x,
               dy = e.clientY - p.y;
+            if (dy > 64 && dy > Math.abs(dx) && onClose) {
+              onClose();
+              return;
+            }
             if (dy < -40 && Math.abs(dy) > Math.abs(dx) && details) {
               setPanel(true);
               return;
@@ -255,16 +244,25 @@ export function StoryPlayer({
             />
           ))}
         </div>
-        {story.finale && (ended || reduce) && (
-          <div className="year-pass-actions">
-            <button type="button" aria-haspopup="dialog" onClick={() => setSharing(true)}>Поделиться итогами</button>
-            <button type="button" onClick={() => move(0)}>Пересмотреть</button>
+        {(ended || manual || reduce) && (
+          <div className="ogu-controls">
+            {story.sharePanel && (
+              <button type="button" aria-haspopup="dialog" onClick={() => setSharing(true)}>
+                {!story.finale && (
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3" />
+                  </svg>
+                )}
+                {story.finale ? 'Поделиться итогами' : 'Поделиться'}
+              </button>
+            )}
+            {story.finale ? (
+              <button type="button" onClick={() => move(0)}>Пересмотреть</button>
+            ) : current < stories.length - 1 && (
+              <button type="button" onClick={() => step(1)}>Дальше →</button>
+            )}
           </div>
-        )}
-        {ended && current < stories.length - 1 && !details && (
-          <button type="button" className="ogu-next ogu-primary" onClick={() => step(1)}>
-            Дальше →
-          </button>
         )}
         {details && (
           <button

@@ -1,0 +1,53 @@
+.recap-live.teacher-review {
+  height:100dvh;
+  overflow:auto;
+  background:linear-gradient(#091e44a6,#091e44 250px),url("../opening/winter.webp") center top/auto 310px no-repeat,#091e44;
+}
+.teacher-review-sheet {
+  margin:auto;
+  width:min(100%,460px);
+  padding:clamp(38px,11svh,115px) 20px 24px;
+}
+.teacher-review-sheet h1 {
+  margin:0;
+  font:bold clamp(28px,7vw,36px)/1.1 Georgia,serif;
+  text-shadow:0 2px 9px #091e44;
+}
+.teacher-review-sheet p, .teacher-review-sheet small {
+  color:var(--ice);
+  font:14px/1.45 system-ui,sans-serif;
+}
+.teacher-review-sheet fieldset {
+  margin:24px 0;
+  min-width:0;
+  padding:0;
+  border:0;
+  text-align:left;
+}
+.teacher-review-sheet legend {padding:0;font-weight:650}
+.teacher-review-sheet small {display:block;margin:3px 0 8px}
+.recap-live .teacher-review-sheet fieldset button {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  margin-top:5px;
+  text-align:left;
+  color:var(--snow);
+  border:1px solid #b6d6fb42;
+  padding:10px 14px;
+  font-size:16px;
+}
+.teacher-review-sheet fieldset button::before {
+  content:"";
+  flex:none;
+  width:14px;
+  height:14px;
+  border:1px solid var(--ice);
+  border-radius:50%;
+}
+.teacher-review-sheet fieldset button[aria-pressed=true]::before {
+  background:var(--gold);
+  box-shadow:inset 0 0 0 3px #284e82;
+  border-color:var(--gold);
+}

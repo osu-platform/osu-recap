@@ -68,6 +68,7 @@ export function streakStory(snapshot, renderCampus) {
   const finish = 600 + (count - 1) * step;
   const durationMs = finish + 2200;
   return {
+    soundData: { count },
     id: "streak",
     durationMs,
     title: `Серия посещений · ${pairs(count)} ${days(data.days)} · ${range}`,

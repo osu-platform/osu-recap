@@ -142,6 +142,9 @@ vite.config.ts.timestamp-*
 # Local recap archive, review pages and research notes
 /src/recap/ui/*
 !/src/recap/ui/StoryPlayer.tsx
+!/src/recap/ui/StorySound.tsx
+!/src/recap/ui/sound.ts
+!/src/recap/ui/sound.test.mjs
 !/src/recap/ui/player.css
 !/src/recap/ui/Artwork.tsx
 !/src/recap/ui/model.ts
